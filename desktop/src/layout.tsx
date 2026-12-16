@@ -14,6 +14,46 @@ const STYLES = `
   pre { margin: 0.25rem 0; background: #f6f6f6; padding: 0.4rem 0.6rem; }
   table { border-collapse: collapse; margin: 0.25rem 0; }
   td, th { border: 1px solid #ccc; padding: 0.15rem 0.4rem; }
+
+  /* Tree */
+  .tree {
+    --focus-color: #0060df;
+    --focus-text-color: #fff;
+    --hover-color: rgba(0, 0, 0, 0.06);
+    --hover-radius: 0px;
+    --arrow-color: #737373;
+    width: 100%;
+    font-family: Menlo, monospace;
+  }
+  .tree-item { list-style: outside none none; }
+  .tree-group { margin: 0; padding: 0; list-style: outside none none; }
+  .tree-label {
+    cursor: default;
+    line-height: 1.5;
+    width: 100%;
+    display: inline-block;
+    outline: none;
+    padding-left: 5px;
+  }
+  .tree-label:focus { background-color: var(--focus-color); color: var(--focus-text-color); }
+  .tree-label.tree-hover:hover:not(:focus) {
+    background-color: var(--hover-color);
+    border-radius: var(--hover-radius);
+  }
+  .tree-arrow {
+    margin: 0 0.7em 0 0.1em;
+    display: inline-block;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0.4em 0 0.4em 0.4em;
+    border-color: transparent transparent transparent var(--arrow-color);
+    vertical-align: baseline;
+  }
+  .tree-arrow.tree-open { transform: rotateZ(90deg); bottom: -0.05em; }
+  @media screen and (prefers-reduced-motion: reduce) {
+    .tree-arrow { transition: none; }
+  }
 `;
 
 /** The page shell: doctype-level document around any content. */
