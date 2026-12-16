@@ -1,0 +1,442 @@
+/**
+ * Tests for the BUGS.md items about processes, listing and option forwarding:
+ *   - BUG 7: stop() must not leave child/grandchild processes running
+ *   - BUG 8: list() returns gherkinDocument / pickle / parseError envelopes
+ *   - main.ts: SIGTERM stops the run; --list errors show uri:line
+ *   - runtime options (dryRun, failFast, retry, strict) reach the child runner
+ *
+ * External tools are replaced with shell scripts put first on PATH, so
+ * nothing here needs go, ruby or node installed. POSIX only.
+ */
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert";
+import path from "node:path";
+import type { Envelope } from "@cucumber/messages";
+import { go } from "../languages/go.ts";
+import { javascript } from "../languages/javascript.ts";
+import { ruby } from "../languages/ruby.ts";
+import type { Language } from "../languages/index.ts";
+import { sourcesConfiguration } from "../languages/support/config.ts";
+import { spawn } from "../languages/support/process.ts";
+import { Runner } from "../runner.ts";
+
+const posix = Deno.build.os !== "windows";
+const linux = Deno.build.os === "linux";
+const MAIN = path.join(import.meta.dirname!, "..", "main.ts");
+
+async function tempDir(): Promise<string> {
+  return await Deno.makeTempDir({ prefix: "pepperoni-bug-" });
+}
+
+async function write(file: string, contents: string): Promise<void> {
+  await Deno.mkdir(path.dirname(file), { recursive: true });
+  await Deno.writeTextFile(file, contents);
+}
+
+/** Write an executable `name` shell script into a fresh bin dir; returns the dir. */
+async function fakeBin(name: string, script: string): Promise<string> {
+  const bin = await tempDir();
+  const file = path.join(bin, name);
+  await Deno.writeTextFile(file, `#!/bin/sh\n${script}`);
+  await Deno.chmod(file, 0o755);
+  return bin;
+}
+
+/** A godog project with one passing-looking scenario. */
+async function goProject(): Promise<string> {
+  const dir = await tempDir();
+  await write(path.join(dir, "go.mod"), "module example\n\nrequire github.com/cucumber/godog v0.12.0\n");
+  await write(
+    path.join(dir, "features/hello.feature"),
+    "Feature: Hello\n  Scenario: World\n    Given a step\n",
+  );
+  return dir;
+}
+
+async function withPath<T>(binDir: string, fn: () => Promise<T>): Promise<T> {
+  const old = Deno.env.get("PATH") ?? "";
+  Deno.env.set("PATH", `${binDir}:${old}`);
+  try {
+    return await fn();
+  } finally {
+    Deno.env.set("PATH", old);
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait for `file` to hold a pid. */
+async function readPid(file: string, timeoutMs = 20_000): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const pid = Number((await Deno.readTextFile(file)).trim());
+      if (pid > 0) return pid;
+    } catch {
+      // not written yet
+    }
+    await sleep(50);
+  }
+  throw new Error(`timed out waiting for ${file}`);
+}
+
+/** Running (not dead, not a zombie). Linux: reads /proc. */
+function alive(pid: number): boolean {
+  try {
+    const stat = Deno.readTextFileSync(`/proc/${pid}/stat`);
+    const state = stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3);
+    return state !== "Z" && state !== "X";
+  } catch {
+    return false;
+  }
+}
+
+/** True once `pid` is gone, false if it is still running after `timeoutMs`. */
+async function dies(pid: number, timeoutMs = 3_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!alive(pid)) return true;
+    await sleep(50);
+  }
+  return !alive(pid);
+}
+
+function kill(pid: number | undefined) {
+  if (!pid) return;
+  try {
+    Deno.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
+  }
+}
+
+/** Settles with the promise's value, or "timeout". */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | "timeout"> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise<"timeout">((r) => timer = setTimeout(() => r("timeout"), ms)),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// BUG 7: stop() may leave child processes running
+// ---------------------------------------------------------------------------
+
+Deno.test({
+  name: "process: aborting spawn() also kills grandchildren",
+  ignore: !linux,
+  async fn() {
+    const dir = await tempDir();
+    const pidFile = path.join(dir, "grandchild.pid");
+    // Like `npx` -> node or `go test` -> test binary: a wrapper with a long-running child.
+    const bin = await fakeBin(
+      "wrapper",
+      `sleep 60 >/dev/null 2>&1 </dev/null &\necho $! > "$PIDFILE"\nwait\n`,
+    );
+
+    const abort = new AbortController();
+    const child = spawn(path.join(bin, "wrapper"), [], dir, abort.signal, { PIDFILE: pidFile });
+    let grandchild: number | undefined;
+    try {
+      grandchild = await readPid(pidFile);
+      assert(alive(grandchild), "grandchild should be running before abort");
+
+      abort.abort();
+      await child.status.catch(() => {});
+
+      assert(await dies(grandchild), `grandchild ${grandchild} still running after abort`);
+    } finally {
+      kill(grandchild);
+      await child.status.catch(() => {});
+    }
+  },
+});
+
+Deno.test({
+  name: "runner: stop() ends the run and kills the test process tree",
+  ignore: !linux,
+  async fn() {
+    const dir = await goProject();
+    const pidFile = path.join(dir, "grandchild.pid");
+    // `go test` builds and runs a test binary; the binary is the grandchild.
+    // It keeps the stdout pipe open, as a real test binary would.
+    const bin = await fakeBin(
+      "go",
+      `sleep 60 &\necho $! > "${pidFile}"\nwait\n`,
+    );
+
+    const runner = await Runner.open(go, dir);
+    let grandchild: number | undefined;
+    await withPath(bin, async () => {
+      const run = runner.start({}, () => {});
+      try {
+        grandchild = await readPid(pidFile);
+        runner.stop();
+
+        const result = await within(run.catch((e) => ({ success: false, error: e })), 5_000);
+        assert(result !== "timeout", "start() should settle after stop()");
+        assertEquals(result.success, false);
+        assert(await dies(grandchild), `test process ${grandchild} still running after stop()`);
+      } finally {
+        kill(grandchild);
+        await run.catch(() => {});
+      }
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// BUG 8: list() lacks data needed to display tests
+// ---------------------------------------------------------------------------
+
+/** runner.list(), which should return the gherkin/pickle envelopes themselves. */
+async function listEnvelopes(runner: Runner, selection = {}): Promise<Envelope[]> {
+  const result: unknown = await runner.list(selection);
+  assert(Array.isArray(result), `list() should return Envelope[], got keys: ${Object.keys(result as object)}`);
+  return result as Envelope[];
+}
+
+const LIST_FEATURE = `@smoke
+Feature: Basket
+  A shopping basket.
+
+  Background:
+    Given an empty basket
+
+  Scenario: Add one
+    When I add 1 apple
+    Then the basket has 1 item
+
+  Scenario Outline: Add many
+    When I add <n> apples
+    Then the basket has <n> items
+
+    Examples:
+      | n |
+      | 2 |
+      | 3 |
+`;
+
+Deno.test("runner: list() returns gherkinDocument and pickle envelopes", async () => {
+  const dir = await goProject();
+  await write(path.join(dir, "features/basket.feature"), LIST_FEATURE);
+
+  const runner = await Runner.open(go, dir);
+  const envelopes = await listEnvelopes(runner);
+
+  const doc = envelopes.find((e) => e.gherkinDocument?.uri === "features/basket.feature")?.gherkinDocument;
+  assert(doc, "a gherkinDocument envelope per feature file");
+  assertEquals(doc.feature?.name, "Basket");
+  assertEquals(doc.feature?.description.trim(), "A shopping basket.");
+  assert(doc.feature?.children.some((c) => c.background), "the document keeps its Background");
+  assert(
+    doc.feature?.children.some((c) => c.scenario?.examples.length),
+    "the document keeps the Scenario Outline's Examples",
+  );
+
+  const pickles = envelopes.flatMap((e) => e.pickle ? [e.pickle] : [])
+    .filter((p) => p.uri === "features/basket.feature");
+  assertEquals(pickles.map((p) => p.name), ["Add one", "Add many", "Add many"]);
+
+  // Background steps are included and outline placeholders are filled in.
+  assertEquals(pickles[0].steps.map((s) => s.text), ["an empty basket", "I add 1 apple", "the basket has 1 item"]);
+  assertEquals(pickles[1].steps.map((s) => s.text), ["an empty basket", "I add 2 apples", "the basket has 2 items"]);
+  assertEquals(pickles[2].steps.map((s) => s.text), ["an empty basket", "I add 3 apples", "the basket has 3 items"]);
+  for (const p of pickles) assertEquals(p.tags.map((t) => t.name), ["@smoke"]);
+
+  // Each pickle points back into its document.
+  const ids = new Set<string>();
+  const collect = (node: unknown) => {
+    if (node && typeof node === "object") {
+      const id = (node as { id?: unknown }).id;
+      if (typeof id === "string") ids.add(id);
+      Object.values(node).forEach(collect);
+    }
+  };
+  collect(doc);
+  for (const p of pickles) for (const id of p.astNodeIds) assert(ids.has(id), `astNodeId ${id} is in the document`);
+});
+
+Deno.test("runner: list() respects the selection", async () => {
+  const dir = await goProject();
+  await write(path.join(dir, "features/basket.feature"), LIST_FEATURE);
+
+  const runner = await Runner.open(go, dir);
+  const envelopes = await listEnvelopes(runner, { names: ["Add one"] });
+  const pickles = envelopes.flatMap((e) => e.pickle ? [e.pickle] : []);
+  assertEquals(pickles.map((p) => p.name), ["Add one"]);
+});
+
+Deno.test("runner: list() reports parse errors as parseError envelopes with uri and line", async () => {
+  const dir = await goProject();
+  await write(
+    path.join(dir, "features/bad.feature"),
+    "Feature: Bad\n  Scenario: s\n    Given a step\n  this line is not gherkin\n",
+  );
+
+  const runner = await Runner.open(go, dir);
+  const envelopes = await listEnvelopes(runner);
+  const error = envelopes.find((e) => e.parseError)?.parseError;
+  assert(error, "a parseError envelope for the broken file");
+  assertEquals(error.source.uri, "features/bad.feature");
+  assertEquals(error.source.location?.line, 4);
+
+  // the good file is still listed
+  assert(envelopes.some((e) => e.pickle?.uri === "features/hello.feature"));
+});
+
+// ---------------------------------------------------------------------------
+// main.ts: SIGTERM and --list errors
+// ---------------------------------------------------------------------------
+
+function main(args: string[], env: Record<string, string>) {
+  return new Deno.Command(Deno.execPath(), {
+    args: ["run", "-A", MAIN, ...args],
+    cwd: path.dirname(MAIN),
+    env,
+    stdin: "null",
+    stdout: "piped",
+    stderr: "piped",
+  });
+}
+
+Deno.test({
+  name: "main: SIGTERM stops the run and its test process",
+  ignore: !linux,
+  async fn() {
+    const dir = await goProject();
+    const pidFile = path.join(dir, "go.pid");
+    // Records its own pid, so this checks the direct child (not BUG 7's grandchildren).
+    const bin = await fakeBin("go", `echo $$ > "${pidFile}"\nexec sleep 60\n`);
+
+    const proc = main(["--language", "go", "--root", dir], {
+      PATH: `${bin}:${Deno.env.get("PATH")}`,
+    }).spawn();
+    let child: number | undefined;
+    try {
+      child = await readPid(pidFile);
+      proc.kill("SIGTERM");
+
+      const status = await within(proc.status, 5_000);
+      assert(status !== "timeout", "main.ts should exit after SIGTERM");
+      assert(await dies(child), `test process ${child} still running after SIGTERM`);
+    } finally {
+      kill(child);
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // exited
+      }
+      await proc.output().catch(() => {});
+    }
+  },
+});
+
+Deno.test({
+  name: "main: --list prints uri:line for parse errors",
+  ignore: !posix,
+  async fn() {
+    const dir = await goProject();
+    await write(
+      path.join(dir, "features/bad.feature"),
+      "Feature: Bad\n  Scenario: s\n    Given a step\n  this line is not gherkin\n",
+    );
+
+    const { code, stderr } = await main(["--language", "go", "--root", dir, "--list"], {}).output();
+    assertEquals(code, 1);
+    assertStringIncludes(new TextDecoder().decode(stderr), "features/bad.feature:4");
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Runtime options reach the child runner
+// ---------------------------------------------------------------------------
+
+/** Run `language`'s runtime for every pickle in `dir` with `options`; returns the child's argv. */
+async function childArgs(
+  language: Language,
+  dir: string,
+  tool: string,
+  options: Record<string, unknown>,
+): Promise<string[]> {
+  const argsFile = path.join(dir, "args.txt");
+  // Prints one arg per line, then a minimal message stream (godog ignores it).
+  const bin = await fakeBin(
+    tool,
+    `for a in "$@"; do printf '%s\\n' "$a"; done > "${argsFile}"
+echo '{"testRunStarted":{"timestamp":{"seconds":0,"nanos":0}}}'
+echo '{"testRunFinished":{"success":true,"timestamp":{"seconds":0,"nanos":0}}}'
+`,
+  );
+
+  // Built directly (not via the language's config file) so config-loading bugs don't mask this.
+  const base = await sourcesConfiguration(dir, ["features"]);
+  const configuration = { ...base, runtime: { ...base.runtime, ...options } };
+  const { runCucumber } = await import("@cucumber/cucumber/api");
+  const { Writable } = await import("node:stream");
+  await withPath(bin, () =>
+    runCucumber(
+      {
+        ...configuration,
+        formats: { stdout: "summary", files: {}, publish: false, options: {} },
+        externalRuntime: language.runtime(dir, new AbortController().signal),
+      },
+      { cwd: dir, stdout: new Writable({ write: (_c, _e, done) => done() }) },
+    )
+  );
+  return (await Deno.readTextFile(argsFile)).split("\n").filter(Boolean);
+}
+
+const RUNTIME_OPTIONS = { dryRun: true, failFast: true, retry: 2, strict: false };
+
+function assertFlag(args: string[], ...flag: string[]) {
+  const i = args.indexOf(flag[0]);
+  assert(i >= 0, `expected ${flag.join(" ")} in: ${args.join(" ")}`);
+  assertEquals(args.slice(i, i + flag.length), flag);
+}
+
+Deno.test({
+  name: "ruby: runtime options are forwarded to cucumber",
+  ignore: !posix,
+  async fn() {
+    const dir = await tempDir();
+    await write(path.join(dir, "cucumber.yml"), "default: features\n");
+    await write(path.join(dir, "features/a.feature"), "Feature: a\n  Scenario: s\n    Given a step\n");
+
+    const args = await childArgs(ruby, dir, "cucumber", RUNTIME_OPTIONS);
+    assertFlag(args, "--dry-run");
+    assertFlag(args, "--fail-fast");
+    assertFlag(args, "--retry", "2");
+    assertFlag(args, "--no-strict");
+  },
+});
+
+Deno.test({
+  name: "javascript: runtime options are forwarded to cucumber-js",
+  ignore: !posix,
+  async fn() {
+    const dir = await tempDir();
+    await write(path.join(dir, "cucumber.json"), JSON.stringify({ default: { paths: ["features"] } }));
+    await write(path.join(dir, "features/a.feature"), "Feature: a\n  Scenario: s\n    Given a step\n");
+
+    const args = await childArgs(javascript, dir, "npx", RUNTIME_OPTIONS);
+    assertFlag(args, "--dry-run");
+    assertFlag(args, "--fail-fast");
+    assertFlag(args, "--retry", "2");
+    assertFlag(args, "--no-strict");
+  },
+});
+
+Deno.test({
+  name: "go: failFast is forwarded to godog as --godog.stop-on-failure",
+  ignore: !posix,
+  async fn() {
+    // godog has no dry-run or retry flags; strict is applied on our side.
+    const dir = await goProject();
+    const args = await childArgs(go, dir, "go", { failFast: true });
+    assert(
+      args.some((a) => a === "--godog.stop-on-failure" || a === "--godog.stop-on-failure=true"),
+      `expected --godog.stop-on-failure in: ${args.join(" ")}`,
+    );
+  },
+});

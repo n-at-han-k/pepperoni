@@ -83,9 +83,8 @@ function runGo(
         }) as never,
         testRunStartedId: "run-1",
         options: { strict: false } as never,
-        errorMessageGenerator: (() => "") as never,
+        environment: {} as never,
         sourcedPickles: sourcedPickles as never,
-        supportCodeLibrary: {} as never,
       });
       try {
         return await external.run();
@@ -233,9 +232,8 @@ Deno.test("messages runtime: preserves child meta, parseError, and testRunFinish
     }) as never,
     testRunStartedId: "run-1",
     options: {} as never,
-    errorMessageGenerator: (() => "") as never,
+    environment: {} as never,
     sourcedPickles: [] as never,
-    supportCodeLibrary: {} as never,
   });
   const result = await external.run();
 
