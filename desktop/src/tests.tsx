@@ -253,7 +253,7 @@ function TestNode({
   );
 
   return (
-    <Tree label={label} open hover>
+    <Tree label={label} open={false} hover>
       {test.steps.map((step, i) => (
         <Tree
           key={i}
@@ -385,7 +385,7 @@ function FeatureNode({
           </span>
         </span>
       }
-      open
+      open={false}
       hover
     >
       {feature.tests.map((test) => {
@@ -436,7 +436,7 @@ function DirectoryNode({
           </span>
         </span>
       }
-      open
+      open={false}
       hover
     >
       {dirs.map((dir) => (

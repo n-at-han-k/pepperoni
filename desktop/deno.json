@@ -25,6 +25,7 @@
     "@cucumber/cucumber/api": "npm:@cucumber/cucumber@13.3.0/api",
     "@cucumber/gherkin": "npm:@cucumber/gherkin@43.1.1",
     "@cucumber/messages": "npm:@cucumber/messages@35.0.0",
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.32.2",
     "@types/react": "npm:@types/react@^19",
     "@types/react-dom": "npm:@types/react-dom@^19",
     "clsx": "npm:clsx@^2",
@@ -32,7 +33,8 @@
     "react": "npm:react@^19",
     "react-dom": "npm:react-dom@^19",
     "rxjs": "npm:rxjs@^7.8.2",
-    "yaml": "npm:yaml@^2"
+    "yaml": "npm:yaml@^2",
+    "zod": "npm:zod@^4.6.7"
   },
   "compilerOptions": {
     "jsx": "react-jsx",

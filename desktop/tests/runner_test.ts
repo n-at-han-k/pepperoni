@@ -379,6 +379,96 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name: "main: MCP endpoint exposes live tests state and runs tests",
+  ignore: !posix,
+  async fn() {
+    const dir = await goProject();
+    const bin = await fakeBin(
+      "go",
+      `echo '{"event":"TestCaseStarted","location":"features/hello.feature:2"}'
+echo '{"event":"TestStepFinished","location":"features/hello.feature:3","status":"passed"}'
+echo '{"event":"TestCaseFinished","location":"features/hello.feature:2"}'
+echo '{"event":"TestRunFinished","status":"passed"}'
+`,
+    );
+    const port = await freePort();
+    const mcpPort = await freePort();
+    const oldPath = Deno.env.get("PATH") ?? "";
+    Deno.env.set("PATH", `${bin}:${oldPath}`);
+    const proc = main(["--language", "go", "--root", dir], {
+      PORT: String(port),
+      PEPPERONI_MCP_PORT: String(mcpPort),
+    }).spawn();
+    const mcp = async (body: unknown) => {
+      const res = await fetch(`http://127.0.0.1:${mcpPort}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify(body),
+      });
+      assertEquals(res.status, 200);
+      return await res.json() as { result?: { content?: { text?: string }[] } };
+    };
+    try {
+      await waitForServer(port);
+      await waitForServer(mcpPort);
+
+      const initialized = await mcp({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1.0" },
+        },
+      });
+      assert(initialized.result, "initialize should return a result");
+
+      const tools = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+      assert(
+        JSON.stringify(tools).includes('"name":"run_tests"'),
+        "tools/list should include run_tests",
+      );
+
+      const state = await mcp({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "get_state", arguments: {} },
+      });
+      const stateJson = JSON.parse(state.result!.content![0].text!);
+      assertEquals(stateJson.testsCount, 1);
+      assertEquals(stateJson.run.status, "idle");
+
+      const run = await mcp({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name: "run_tests", arguments: { wait: true } },
+      });
+      const runJson = JSON.parse(run.result!.content![0].text!);
+      assertEquals(runJson.timedOut, false);
+      assertEquals(runJson.state.status, "passed");
+      assertEquals(runJson.state.tests["features/hello.feature:2"].status, "passed");
+
+      const uiTests = await (await fetch(`http://127.0.0.1:${port}/api/tests`)).json() as unknown[];
+      assertEquals(uiTests.length, 1);
+    } finally {
+      Deno.env.set("PATH", oldPath);
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // exited
+      }
+      await proc.output().catch(() => {});
+    }
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Runtime options reach the child runner
 // ---------------------------------------------------------------------------

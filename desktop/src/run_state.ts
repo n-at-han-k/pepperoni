@@ -50,7 +50,13 @@ export function testKey(test: { uri: string; line: number }): string {
 
 /** Events pushed from the server over SSE. */
 export type RunEvent =
-  | { type: "snapshot"; state: RunState; tests?: TestView[] }
+  | {
+    type: "snapshot";
+    state: RunState;
+    tests?: TestView[];
+    testsRevision?: number;
+    runRevision?: number;
+  }
   | { type: "syncTests"; keys: string[]; clear?: string[] }
   | { type: "runStarted"; runId?: string }
   | { type: "testStarted"; key: string }

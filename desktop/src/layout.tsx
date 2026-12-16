@@ -1,46 +1,114 @@
 import type { ReactNode } from "react";
 
 const STYLES = `
-  body { font-family: system-ui, sans-serif; margin: 2rem; }
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #111111;
+    --muted: #666666;
+    --tag-bg: #eeeeff;
+    --tag-fg: #222222;
+    --status-bg: #eeeeee;
+    --status-fg: #444444;
+    --passed-bg: #e3f6e8;
+    --passed-fg: #176c33;
+    --failed-bg: #fde8e8;
+    --failed-fg: #b42318;
+    --running-bg: #e6f0ff;
+    --running-fg: #175cd3;
+    --skipped-bg: #f2f2f2;
+    --skipped-fg: #666666;
+    --error-bg: #fde8e8;
+    --error-fg: #b42318;
+    --error-border: #b42318;
+    --button-bg: #ffffff;
+    --button-fg: #333333;
+    --button-border: #cccccc;
+    --button-hover: #f0f0f0;
+    --primary-bg: #0060df;
+    --primary-fg: #ffffff;
+    --pre-bg: #f6f6f6;
+    --border: #cccccc;
+    --focus-color: #0060df;
+    --focus-text-color: #ffffff;
+    --hover-color: rgba(0, 0, 0, 0.06);
+    --arrow-color: #737373;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1e;
+      --fg: #e6e6e6;
+      --muted: #a0a0a0;
+      --tag-bg: #2c3350;
+      --tag-fg: #d6dcff;
+      --status-bg: #333333;
+      --status-fg: #cccccc;
+      --passed-bg: #173d24;
+      --passed-fg: #7be09a;
+      --failed-bg: #4a1d1d;
+      --failed-fg: #ff8a80;
+      --running-bg: #1c3357;
+      --running-fg: #8ab4ff;
+      --skipped-bg: #2b2b2b;
+      --skipped-fg: #aaaaaa;
+      --error-bg: #3a1e1e;
+      --error-fg: #ff9e9e;
+      --error-border: #ff6b6b;
+      --button-bg: #2a2a2a;
+      --button-fg: #dddddd;
+      --button-border: #555555;
+      --button-hover: #3a3a3a;
+      --primary-bg: #3b82f6;
+      --primary-fg: #ffffff;
+      --pre-bg: #2a2a2a;
+      --border: #555555;
+      --focus-color: #3b82f6;
+      --focus-text-color: #ffffff;
+      --hover-color: rgba(255, 255, 255, 0.08);
+      --arrow-color: #aaaaaa;
+    }
+  }
+  html { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 2rem; background: var(--bg); color: var(--fg); }
   h2 { margin-bottom: 0.25rem; }
-  .uri { color: #666; font-size: 0.8em; margin-left: 0.5rem; font-weight: normal; }
+  .uri { color: var(--muted); font-size: 0.8em; margin-left: 0.5rem; font-weight: normal; }
   .test { margin: 0.75rem 0 1.25rem; }
   .name { font-weight: 600; }
-  .line { color: #666; font-size: 0.85em; margin-left: 0.5rem; }
-  .tag { background: #eef; border-radius: 3px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.8em; }
-  .status { margin-left: 0.5rem; border-radius: 3px; padding: 0 0.35rem; font-size: 0.75em; font-weight: 600; text-transform: uppercase; background: #eee; color: #444; }
-  .status-passed { background: #e3f6e8; color: #176c33; }
-  .status-failed, .status-undefined, .status-ambiguous, .status-errored { background: #fde8e8; color: #b42318; }
-  .status-running { background: #e6f0ff; color: #175cd3; }
-  .status-skipped, .status-pending, .status-stopped { background: #f2f2f2; color: #666; }
-  .message { color: #b42318; font-size: 0.85em; margin-left: 0.5rem; white-space: pre-wrap; }
+  .line { color: var(--muted); font-size: 0.85em; margin-left: 0.5rem; }
+  .tag { background: var(--tag-bg); color: var(--tag-fg); border-radius: 3px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.8em; }
+  .status { margin-left: 0.5rem; border-radius: 3px; padding: 0 0.35rem; font-size: 0.75em; font-weight: 600; text-transform: uppercase; background: var(--status-bg); color: var(--status-fg); }
+  .status-passed { background: var(--passed-bg); color: var(--passed-fg); }
+  .status-failed, .status-undefined, .status-ambiguous, .status-errored { background: var(--failed-bg); color: var(--failed-fg); }
+  .status-running { background: var(--running-bg); color: var(--running-fg); }
+  .status-skipped, .status-pending, .status-stopped { background: var(--skipped-bg); color: var(--skipped-fg); }
+  .message { color: var(--error-fg); font-size: 0.85em; margin-left: 0.5rem; white-space: pre-wrap; }
   .node-label { display: block; width: 100%; box-sizing: border-box; }
   .node-line { display: block; }
-  .error-message { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.15rem; padding: 0.4rem 0.6rem; background: #fde8e8; color: #b42318; border-left: 3px solid #b42318; border-radius: 3px; font-size: 0.85em; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .error-message { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.15rem; padding: 0.4rem 0.6rem; background: var(--error-bg); color: var(--error-fg); border-left: 3px solid var(--error-border); border-radius: 3px; font-size: 0.85em; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
   .toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
-  .summary { color: #444; font-size: 0.85em; }
-  .run-button { border: 1px solid #ccc; background: #fff; border-radius: 3px; cursor: pointer; padding: 0.1rem 0.45rem; font: inherit; color: #333; }
-  .run-button:hover:not(:disabled) { background: #f0f0f0; }
+  .summary { color: var(--muted); font-size: 0.85em; }
+  .run-button { border: 1px solid var(--button-border); background: var(--button-bg); border-radius: 3px; cursor: pointer; padding: 0.1rem 0.45rem; font: inherit; color: var(--button-fg); }
+  .run-button:hover:not(:disabled) { background: var(--button-hover); }
   .run-button:disabled { opacity: 0.4; cursor: default; }
-  .run-button.primary { background: #0060df; border-color: #0060df; color: #fff; }
-  .run-button.primary:hover:not(:disabled) { background: #0050b8; }
-  .run-button.stop { color: #b42318; }
+  .run-button.primary { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-fg); }
+  .run-button.primary:hover:not(:disabled) { filter: brightness(0.92); }
+  .run-button.stop { color: var(--failed-fg); }
   .run-button[aria-label^="Run"] { margin-right: 0.4rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .run-button.open-button { margin-left: 0.35rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
   .kw { font-weight: 600; }
-  pre { margin: 0.25rem 0; background: #f6f6f6; padding: 0.4rem 0.6rem; }
+  pre { margin: 0.25rem 0; background: var(--pre-bg); color: var(--fg); padding: 0.4rem 0.6rem; }
   table { border-collapse: collapse; margin: 0.25rem 0; }
-  td, th { border: 1px solid #ccc; padding: 0.15rem 0.4rem; }
+  td, th { border: 1px solid var(--border); padding: 0.15rem 0.4rem; }
 
   /* Tree */
   .tree {
-    --focus-color: #0060df;
-    --focus-text-color: #fff;
-    --hover-color: rgba(0, 0, 0, 0.06);
+    --focus-color: var(--focus-color);
+    --focus-text-color: var(--focus-text-color);
+    --hover-color: var(--hover-color);
     --hover-radius: 0px;
-    --arrow-color: #737373;
+    --arrow-color: var(--arrow-color);
     width: 100%;
     font-family: Menlo, monospace;
   }
@@ -57,6 +125,7 @@ const STYLES = `
     padding-left: 5px;
   }
   .tree-label:focus { background-color: var(--focus-color); color: var(--focus-text-color); }
+  .tree-label:focus .uri, .tree-label:focus .line { color: inherit; }
   .tree-label.tree-hover:hover:not(:focus) {
     background-color: var(--hover-color);
     border-radius: var(--hover-radius);
@@ -84,6 +153,7 @@ export function Layout({ title, children }: { title: string; children: ReactNode
     <html>
       <head>
         <meta charSet="utf-8" />
+        <meta name="color-scheme" content="light dark" />
         <title>{title}</title>
         <style dangerouslySetInnerHTML={{ __html: STYLES }} />
       </head>
