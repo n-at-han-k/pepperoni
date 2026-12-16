@@ -20,7 +20,7 @@
         { pkgs, ... }:
         {
           devShells.default = pkgs.mkShell {
-            packages = [ pkgs.deno ];
+            packages = [ pkgs.deno pkgs.nodejs_22 ];
           };
         };
     };

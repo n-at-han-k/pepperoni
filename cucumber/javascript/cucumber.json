@@ -1,0 +1,7 @@
+{
+  "default": {
+    "requireModule": ["tsx/cjs"],
+    "require": ["src/steps.ts"],
+    "paths": ["../features/**/*.feature"]
+  }
+}
