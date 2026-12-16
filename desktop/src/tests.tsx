@@ -204,7 +204,189 @@ function TestNode({
   );
 }
 
-/** All tests as a tree grouped by the feature file they come from. */
+interface FeatureGroup {
+  uri: string;
+  name: string;
+  fileName: string;
+  tests: TestView[];
+}
+
+interface DirectoryNodeData {
+  name: string;
+  path: string;
+  dirs: Map<string, DirectoryNodeData>;
+  features: Map<string, FeatureGroup>;
+}
+
+function buildForest(tests: TestView[]): DirectoryNodeData {
+  const root: DirectoryNodeData = {
+    name: "",
+    path: "",
+    dirs: new Map(),
+    features: new Map(),
+  };
+
+  // Omit directory segments shared by every feature (e.g. the top-level
+  // `features` folder) since they are redundant in the tree.
+  const allDirParts = tests.map((test) => test.uri.split("/").slice(0, -1));
+  let commonParts = allDirParts[0]?.slice() ?? [];
+  for (const parts of allDirParts.slice(1)) {
+    let shared = 0;
+    while (
+      shared < commonParts.length &&
+      shared < parts.length &&
+      commonParts[shared] === parts[shared]
+    ) shared++;
+    commonParts = commonParts.slice(0, shared);
+  }
+
+  for (const test of tests) {
+    const parts = test.uri.split("/");
+    const fileName = parts.pop() ?? test.uri;
+    const dirParts = parts.slice(commonParts.length);
+    const prefixPath = commonParts.join("/");
+    let dir = root;
+    let dirPath = prefixPath;
+    for (const part of dirParts) {
+      dirPath = dirPath ? `${dirPath}/${part}` : part;
+      let child = dir.dirs.get(part);
+      if (!child) {
+        child = {
+          name: part,
+          path: dirPath,
+          dirs: new Map(),
+          features: new Map(),
+        };
+        dir.dirs.set(part, child);
+      }
+      dir = child;
+    }
+    let feature = dir.features.get(fileName);
+    if (!feature) {
+      feature = {
+        uri: test.uri,
+        name: test.feature,
+        fileName,
+        tests: [],
+      };
+      dir.features.set(fileName, feature);
+    }
+    feature.tests.push(test);
+  }
+  return root;
+}
+
+function collectFeatureUris(node: DirectoryNodeData): string[] {
+  const uris = [...node.features.values()].map((feature) => feature.uri);
+  for (const dir of node.dirs.values()) {
+    uris.push(...collectFeatureUris(dir));
+  }
+  return uris;
+}
+
+function FeatureNode({
+  feature,
+  run,
+  controls,
+  running,
+}: {
+  feature: FeatureGroup;
+  run: RunState;
+  controls?: RunControls;
+  running: boolean;
+}) {
+  return (
+    <Tree
+      label={
+        <span className="node-label">
+          <span className="node-line">
+            <RunButton
+              label={`Run ${feature.name}`}
+              disabled={running}
+              onClick={() => controls?.run({ paths: [feature.uri] })}
+            />
+            {feature.name}
+            <span className="uri">{feature.uri}</span>
+          </span>
+        </span>
+      }
+      open
+      hover
+    >
+      {feature.tests.map((test) => {
+        const key = testKey(test);
+        return (
+          <TestNode
+            key={key}
+            test={test}
+            state={run.tests[key]}
+            controls={controls}
+            running={running}
+          />
+        );
+      })}
+    </Tree>
+  );
+}
+
+function DirectoryNode({
+  node,
+  run,
+  controls,
+  running,
+}: {
+  node: DirectoryNodeData;
+  run: RunState;
+  controls?: RunControls;
+  running: boolean;
+}) {
+  const dirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const features = [...node.features.values()].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName)
+  );
+  const uris = collectFeatureUris(node);
+
+  return (
+    <Tree
+      label={
+        <span className="node-label">
+          <span className="node-line">
+            <RunButton
+              label={`Run ${node.path}`}
+              disabled={running}
+              onClick={() => controls?.run({ paths: uris })}
+            />
+            {node.name}
+            <span className="uri">{node.path}</span>
+          </span>
+        </span>
+      }
+      open
+      hover
+    >
+      {dirs.map((dir) => (
+        <DirectoryNode
+          key={dir.path}
+          node={dir}
+          run={run}
+          controls={controls}
+          running={running}
+        />
+      ))}
+      {features.map((feature) => (
+        <FeatureNode
+          key={feature.uri}
+          feature={feature}
+          run={run}
+          controls={controls}
+          running={running}
+        />
+      ))}
+    </Tree>
+  );
+}
+
+/** All tests as a tree grouped by directory and feature file. */
 export function TestList({
   tests: initialTests,
   testStore,
@@ -227,51 +409,36 @@ export function TestList({
     );
   }
   const running = run.status === "running";
-
-  const byUri = new Map<string, TestView[]>();
-  for (const test of tests) {
-    const group = byUri.get(test.uri) ?? [];
-    group.push(test);
-    byUri.set(test.uri, group);
-  }
+  const forest = buildForest(tests);
+  const dirs = [...forest.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const features = [...forest.features.values()].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName)
+  );
 
   return (
     <>
       <h1>Tests ({tests.length})</h1>
       <RunToolbar run={run} controls={controls} />
-      <Tree label={`Tests (${tests.length})`} open hover>
-        {[...byUri].map(([uri, group]) => (
-          <Tree
-            key={uri}
-            label={
-              <>
-                <RunButton
-                  label={`Run ${group[0].feature}`}
-                  disabled={running}
-                  onClick={() => controls?.run({ paths: [uri] })}
-                />
-                {group[0].feature}
-                <span className="uri">{uri}</span>
-              </>
-            }
-            open
-            hover
-          >
-            {group.map((test) => {
-              const key = testKey(test);
-              return (
-                <TestNode
-                  key={key}
-                  test={test}
-                  state={run.tests[key]}
-                  controls={controls}
-                  running={running}
-                />
-              );
-            })}
-          </Tree>
+      <div className="forest">
+        {dirs.map((dir) => (
+          <DirectoryNode
+            key={dir.path}
+            node={dir}
+            run={run}
+            controls={controls}
+            running={running}
+          />
         ))}
-      </Tree>
+        {features.map((feature) => (
+          <FeatureNode
+            key={feature.uri}
+            feature={feature}
+            run={run}
+            controls={controls}
+            running={running}
+          />
+        ))}
+      </div>
     </>
   );
 }
