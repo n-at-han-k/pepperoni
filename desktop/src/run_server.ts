@@ -185,6 +185,18 @@ export class RunController {
         return;
       }
 
+      if (envelope.testStepStarted) {
+        const startedStep = envelope.testStepStarted;
+        const attempt = attempts.get(startedStep.testCaseStartedId);
+        if (!attempt) return;
+        const testCase = testCases.get(attempt.testCaseId);
+        const index = testCase?.stepIndex.get(startedStep.testStepId);
+        if (index !== undefined) {
+          this.#emit({ type: "stepStarted", key: attempt.key, step: index });
+        }
+        return;
+      }
+
       if (envelope.testStepFinished) {
         const finishedStep = envelope.testStepFinished;
         const attempt = attempts.get(finishedStep.testCaseStartedId);

@@ -133,6 +133,44 @@
         outputHash = if regenerateHashes then lib.fakeHash else depsHash.denoTestDepsHash;
       };
 
+      # A runnable node_modules tree using the same npm packages already cached
+      # for the desktop app. The packaged demo uses it to run cucumber-js.
+      demoNodeModules = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-demo-node-modules-${version}";
+        inherit src;
+        nativeBuildInputs = [ deno ];
+        dontConfigure = true;
+        buildPhase = ''
+          runHook preBuild
+          export HOME=$TMPDIR
+          export DENO_DIR=$TMPDIR/deno
+          cp -r ${denoDeps} $DENO_DIR
+          chmod -R u+w $DENO_DIR
+          ${linkCucumber}
+          deno install --cached-only --frozen --entrypoint main.ts
+          target=$(find node_modules/.deno -path '*/@cucumber/cucumber/bin/cucumber-js' | head -n1)
+          mkdir -p node_modules/.bin
+          ln -sf "../${"$"}{target#node_modules/}" node_modules/.bin/cucumber-js
+          runHook postBuild
+        '';
+        installPhase = ''
+          mkdir -p $out
+          cp -a node_modules $out/node_modules
+        '';
+      };
+
+      demoProject = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-demo-project";
+        dontUnpack = true;
+        buildPhase = ''
+          mkdir -p $out
+          cp -a ${./demo}/. $out/
+          chmod -R u+w $out
+          ln -s ${demoNodeModules}/node_modules $out/node_modules
+        '';
+        installPhase = "true";
+      };
+
       pkg = pkgs.stdenv.mkDerivation {
         inherit pname version src;
         nativeBuildInputs = with pkgs; [
@@ -187,6 +225,7 @@
         postFixup = ''
           makeWrapper $out/lib/${pname}/${pname} $out/bin/${pname} \
             "''${gappsWrapperArgs[@]}" \
+            --prefix PATH : ${lib.makeBinPath [ pkgs.nodejs_22 ]} \
             --set LAUFEY_RUNTIME_PATH $out/lib/${pname}/${pname}.so
         '';
         meta.mainProgram = pname;
@@ -194,8 +233,9 @@
 
       demo = pkgs.writeShellApplication {
         name = "pepperoni-demo";
+        runtimeInputs = [ pkgs.nodejs_22 ];
         text = ''
-          exec ${pkg}/bin/${pname} --language javascript --root ${./demo}
+          exec ${pkg}/bin/${pname} --language javascript --root ${demoProject}
         '';
       };
     in

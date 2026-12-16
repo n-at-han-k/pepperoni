@@ -52,6 +52,7 @@ export type RunEvent =
   | { type: "snapshot"; state: RunState }
   | { type: "runStarted"; runId?: string }
   | { type: "testStarted"; key: string }
+  | { type: "stepStarted"; key: string; step: number }
   | {
     type: "stepFinished";
     key: string;
@@ -90,6 +91,25 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
           },
         },
       };
+
+    case "stepStarted": {
+      const previous = state.tests[event.key] ?? { status: "running" as const, steps: {} };
+      return {
+        ...state,
+        status: "running",
+        tests: {
+          ...state.tests,
+          [event.key]: {
+            ...previous,
+            status: "running",
+            steps: {
+              ...previous.steps,
+              [event.step]: { status: "running" },
+            },
+          },
+        },
+      };
+    }
 
     case "stepFinished": {
       const previous = state.tests[event.key] ?? { status: "running" as const, steps: {} };
