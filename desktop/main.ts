@@ -9,8 +9,8 @@ import path from "node:path";
 import type { Envelope, FeatureChild, GherkinDocument, RuleChild, Step } from "@cucumber/messages";
 import { languages } from "./languages/index.ts";
 import { Runner } from "./runner.ts";
-import type { TestView } from "./ui/types.ts";
-import { renderPage } from "./ui/render.tsx";
+import type { TestView } from "./src/types.ts";
+import { renderPage } from "./src/render.tsx";
 
 const { values: args, positionals } = parseArgs({
   args: Deno.args,

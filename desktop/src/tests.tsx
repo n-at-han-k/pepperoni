@@ -1,9 +1,10 @@
+import { Tree } from "./components/tree.tsx";
 import type { StepView, TestView } from "./types.ts";
 
 /** One step: keyword, text, and an optional doc string or data table. */
-function Step({ step }: { step: StepView }) {
+function StepLabel({ step }: { step: StepView }) {
   return (
-    <li>
+    <>
       <span className="kw">{step.keyword}</span>
       {step.text}
       {step.docString != null && <pre>{step.docString}</pre>}
@@ -18,27 +19,30 @@ function Step({ step }: { step: StepView }) {
           </tbody>
         </table>
       )}
-    </li>
+    </>
   );
 }
 
-/** A single scenario / example: name, location, tags and its steps. */
-function Test({ test }: { test: TestView }) {
+/** A single scenario / example, expanding into its steps. */
+function TestNode({ test }: { test: TestView }) {
+  const label = (
+    <>
+      {test.name}
+      <span className="line">:{test.line}</span>
+      {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
+    </>
+  );
+
   return (
-    <div className="test">
-      <div className="name">
-        {test.name}
-        <span className="line">:{test.line}</span>
-        {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
-      </div>
-      <ol className="steps">
-        {test.steps.map((step, i) => <Step key={i} step={step} />)}
-      </ol>
-    </div>
+    <Tree label={label} open hover>
+      {test.steps.map((step, i) => (
+        <Tree key={i} label={<StepLabel step={step} />} open={false} hover />
+      ))}
+    </Tree>
   );
 }
 
-/** All tests grouped by the feature file they come from. */
+/** All tests as a tree grouped by the feature file they come from. */
 export function TestList({ tests }: { tests: TestView[] }) {
   if (tests.length === 0) return <p>No tests found.</p>;
 
@@ -50,16 +54,22 @@ export function TestList({ tests }: { tests: TestView[] }) {
   }
 
   return (
-    <>
+    <Tree label={`Tests (${tests.length})`} open hover>
       {[...byUri].map(([uri, group]) => (
-        <section key={uri}>
-          <h2>
-            {group[0].feature}
-            <span className="uri">{uri}</span>
-          </h2>
-          {group.map((test) => <Test key={`${test.uri}:${test.line}`} test={test} />)}
-        </section>
+        <Tree
+          key={uri}
+          label={
+            <>
+              {group[0].feature}
+              <span className="uri">{uri}</span>
+            </>
+          }
+          open
+          hover
+        >
+          {group.map((test) => <TestNode key={`${test.uri}:${test.line}`} test={test} />)}
+        </Tree>
       ))}
-    </>
+    </Tree>
   );
 }
