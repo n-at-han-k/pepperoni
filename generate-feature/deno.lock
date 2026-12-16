@@ -1,0 +1,62 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@cucumber/gherkin-utils@13": "13.0.0",
+    "npm:@cucumber/gherkin@43": "43.1.1",
+    "npm:@cucumber/messages@35": "35.0.0",
+    "npm:yaml@^2.8.0": "2.9.1"
+  },
+  "npm": {
+    "@cucumber/gherkin-utils@13.0.0": {
+      "integrity": "sha512-fAoudtywnNX7zGhEIixVtjDu1i7aNDytMsQlLMNoVavdHhfb+e83ZONoWmjmwG6ZM54GnUSn9LFe+kfN7Da0GQ==",
+      "dependencies": [
+        "@cucumber/gherkin",
+        "@cucumber/messages",
+        "@teppeis/multimaps",
+        "commander",
+        "source-map-support"
+      ],
+      "bin": true
+    },
+    "@cucumber/gherkin@43.1.1": {
+      "integrity": "sha512-kGVUDx9jAkp7f2kCJ24+tRdudTn/OVbfsRX5ejQdRfU2dkfzyZ109ZkQgU/KDTswmtJ58dEKWal/Jjbi2Y9cIA==",
+      "dependencies": [
+        "@cucumber/messages"
+      ]
+    },
+    "@cucumber/messages@35.0.0": {
+      "integrity": "sha512-lubB5srgXxXwz9uVIJXdk4dm+CdKj7qfrGNHqFvlBtt4wrUb9413KBOJUpdUWTasJmQe9pYAa2rYNIl3yfW4Ag=="
+    },
+    "@teppeis/multimaps@3.0.0": {
+      "integrity": "sha512-ID7fosbc50TbT0MK0EG12O+gAP3W3Aa/Pz4DaTtQtEvlc9Odaqi0de+xuZ7Li2GtK4HzEX7IuRWS/JmZLksR3Q=="
+    },
+    "buffer-from@1.1.2": {
+      "integrity": "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="
+    },
+    "commander@15.1.0": {
+      "integrity": "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="
+    },
+    "source-map-support@0.5.21": {
+      "integrity": "sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==",
+      "dependencies": [
+        "buffer-from",
+        "source-map"
+      ]
+    },
+    "source-map@0.6.1": {
+      "integrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="
+    },
+    "yaml@2.9.1": {
+      "integrity": "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==",
+      "bin": true
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@cucumber/gherkin-utils@13",
+      "npm:@cucumber/gherkin@43",
+      "npm:@cucumber/messages@35",
+      "npm:yaml@^2.8.0"
+    ]
+  }
+}

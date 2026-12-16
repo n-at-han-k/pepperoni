@@ -1,0 +1,12 @@
+features:
+  - title: File manager
+    description: |
+      As a user
+      I want to manage files
+      So that I can do work
+    usage:
+      - I want to create a file
+      - I want to delete a file
+      - I want to rename a file
+      - I want to copy a file
+      - I want to move a file
