@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Tree } from "./components/tree.tsx";
 import {
   EMPTY_RUN_STATE,
@@ -14,6 +14,19 @@ import type { StepView, TestView } from "./types.ts";
 
 const noopSubscribe = () => () => {};
 const emptyRunState = () => EMPTY_RUN_STATE;
+
+/** Open a collapsed node the first time it (or a descendant) starts running. */
+function useAutoOpen(shouldOpen: boolean): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (shouldOpen) setOpen(true);
+  }, [shouldOpen]);
+  return [open, setOpen];
+}
+
+function testIsRunning(key: string, run: RunState): boolean {
+  return run.tests[key]?.status === "running";
+}
 
 /** Subscribe to the RxJS-backed run store, with an idle snapshot for SSR. */
 function useRunState(store?: RunStore): RunState {
@@ -235,6 +248,7 @@ function TestNode({
   running: boolean;
 }) {
   const key = testKey(test);
+  const [open, setOpen] = useAutoOpen(state?.status === "running");
   const label = (
     <span className="node-label">
       <span className="node-line">
@@ -253,7 +267,7 @@ function TestNode({
   );
 
   return (
-    <Tree label={label} open={false} hover>
+    <Tree label={label} open={open} onUpdate={setOpen} hover>
       {test.steps.map((step, i) => (
         <Tree
           key={i}
@@ -364,6 +378,9 @@ function FeatureNode({
   controls?: RunControls;
   running: boolean;
 }) {
+  const [open, setOpen] = useAutoOpen(
+    feature.tests.some((test) => testIsRunning(testKey(test), run)),
+  );
   return (
     <Tree
       label={
@@ -385,7 +402,8 @@ function FeatureNode({
           </span>
         </span>
       }
-      open={false}
+      open={open}
+      onUpdate={setOpen}
       hover
     >
       {feature.tests.map((test) => {
@@ -404,6 +422,16 @@ function FeatureNode({
   );
 }
 
+function directoryHasRunningTest(node: DirectoryNodeData, run: RunState): boolean {
+  for (const feature of node.features.values()) {
+    if (feature.tests.some((test) => testIsRunning(testKey(test), run))) return true;
+  }
+  for (const dir of node.dirs.values()) {
+    if (directoryHasRunningTest(dir, run)) return true;
+  }
+  return false;
+}
+
 function DirectoryNode({
   node,
   run,
@@ -420,6 +448,7 @@ function DirectoryNode({
     a.fileName.localeCompare(b.fileName)
   );
   const uris = collectFeatureUris(node);
+  const [open, setOpen] = useAutoOpen(directoryHasRunningTest(node, run));
 
   return (
     <Tree
@@ -436,7 +465,8 @@ function DirectoryNode({
           </span>
         </span>
       }
-      open={false}
+      open={open}
+      onUpdate={setOpen}
       hover
     >
       {dirs.map((dir) => (

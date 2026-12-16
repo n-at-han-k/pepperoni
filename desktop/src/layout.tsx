@@ -104,11 +104,7 @@ const STYLES = `
 
   /* Tree */
   .tree {
-    --focus-color: var(--focus-color);
-    --focus-text-color: var(--focus-text-color);
-    --hover-color: var(--hover-color);
     --hover-radius: 0px;
-    --arrow-color: var(--arrow-color);
     width: 100%;
     font-family: Menlo, monospace;
   }
