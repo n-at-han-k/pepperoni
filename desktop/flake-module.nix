@@ -8,6 +8,13 @@
       src = ./.;
       deno = pkgs.deno;
 
+      # Fixed-output hashes for the dependency caches. Regenerate with
+      # `deno task deps-hash` whenever deno.json dependencies change.
+      depsHash = import ./deps-hash.nix;
+      # The task sets this and runs `nix build --impure`, forcing a rebuild with
+      # a fake hash so nix reports the real one instead of reusing a stale cache.
+      regenerateHashes = builtins.getEnv "PEPPERONI_DEPS_HASH_FAKE" == "1";
+
       # `deno desktop` downloads a prebuilt runtime (libdenort) at build time.
       # The nix sandbox has no network, so fetch it here and hand it to deno
       # via DENORT_DESKTOP_BIN. Must match the deno version.
@@ -85,7 +92,7 @@
         dontFixup = true;
         outputHashMode = "recursive";
         outputHashAlgo = "sha256";
-        outputHash = "sha256-qbv4hMnx9K/3kl6UdIqWT9INRoONd60Eobcs5x9x0FE=";
+        outputHash = if regenerateHashes then lib.fakeHash else depsHash.denoDepsHash;
       };
 
       # JSR dependencies used only by the tests (jsr:@std/assert). They live in
@@ -113,7 +120,7 @@
         dontFixup = true;
         outputHashMode = "recursive";
         outputHashAlgo = "sha256";
-        outputHash = "sha256-CsxRSaSqhuE5uaH+3ELMeS25XriRcVejXLGJ2mZ+TNg=";
+        outputHash = if regenerateHashes then lib.fakeHash else depsHash.denoTestDepsHash;
       };
 
       pkg = pkgs.stdenv.mkDerivation {
@@ -184,6 +191,9 @@
       packages.desktop = pkg;
       packages.demo = demo;
       packages.cucumber-patched = cucumberPatched;
+      # Built directly by `deno task deps-hash` to compute their hashes.
+      packages.deno-deps = denoDeps;
+      packages.deno-test-deps = denoTestDeps;
       devShells.desktop = pkgs.mkShell {
         packages = [
           deno

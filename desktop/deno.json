@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "exports": "./main.ts",
   "tasks": {
+    "deps-hash": "deno run -A scripts/deps-hash.ts",
     "patch": "nix build ..#cucumber-patched --out-link patches/cucumber",
     "install": {
       "command": "deno install",

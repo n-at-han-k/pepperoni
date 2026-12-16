@@ -8,7 +8,7 @@
  * External tools are replaced with shell scripts put first on PATH, so
  * nothing here needs go, ruby or node installed. POSIX only.
  */
-import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert";
+import { assert, assertEquals } from "jsr:@std/assert";
 import path from "node:path";
 import type { Envelope } from "@cucumber/messages";
 import { go } from "../languages/go.ts";
@@ -286,7 +286,7 @@ Deno.test("runner: list() reports parse errors as parseError envelopes with uri 
 });
 
 // ---------------------------------------------------------------------------
-// main.ts: SIGTERM and --list errors
+// main.ts: the desktop HTTP server
 // ---------------------------------------------------------------------------
 
 function main(args: string[], env: Record<string, string>) {
@@ -300,28 +300,43 @@ function main(args: string[], env: Record<string, string>) {
   });
 }
 
+/** A free localhost port. */
+async function freePort(): Promise<number> {
+  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const { port } = listener.addr as Deno.NetAddr;
+  listener.close();
+  return port;
+}
+
+/** Poll until the server on `port` answers, or fail. */
+async function waitForServer(port: number, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/`);
+      await res.body?.cancel();
+      return;
+    } catch {
+      await sleep(100);
+    }
+  }
+  throw new Error(`server on ${port} did not start`);
+}
+
 Deno.test({
-  name: "main: SIGTERM stops the run and its test process",
+  name: "main: SIGTERM shuts the server down",
   ignore: !linux,
   async fn() {
     const dir = await goProject();
-    const pidFile = path.join(dir, "go.pid");
-    // Records its own pid, so this checks the direct child (not BUG 7's grandchildren).
-    const bin = await fakeBin("go", `echo $$ > "${pidFile}"\nexec sleep 60\n`);
-
-    const proc = main(["--language", "go", "--root", dir], {
-      PATH: `${bin}:${Deno.env.get("PATH")}`,
-    }).spawn();
-    let child: number | undefined;
+    const port = await freePort();
+    const proc = main(["--language", "go", "--root", dir], { PORT: String(port) }).spawn();
     try {
-      child = await readPid(pidFile);
+      await waitForServer(port);
       proc.kill("SIGTERM");
 
       const status = await within(proc.status, 5_000);
       assert(status !== "timeout", "main.ts should exit after SIGTERM");
-      assert(await dies(child), `test process ${child} still running after SIGTERM`);
     } finally {
-      kill(child);
       try {
         proc.kill("SIGKILL");
       } catch {
@@ -333,7 +348,7 @@ Deno.test({
 });
 
 Deno.test({
-  name: "main: --list prints uri:line for parse errors",
+  name: "main: serves the test list over HTTP despite a parse error",
   ignore: !posix,
   async fn() {
     const dir = await goProject();
@@ -341,10 +356,26 @@ Deno.test({
       path.join(dir, "features/bad.feature"),
       "Feature: Bad\n  Scenario: s\n    Given a step\n  this line is not gherkin\n",
     );
+    const port = await freePort();
+    const proc = main(["--language", "go", "--root", dir], { PORT: String(port) }).spawn();
+    try {
+      await waitForServer(port);
 
-    const { code, stderr } = await main(["--language", "go", "--root", dir, "--list"], {}).output();
-    assertEquals(code, 1);
-    assertStringIncludes(new TextDecoder().decode(stderr), "features/bad.feature:4");
+      const res = await fetch(`http://127.0.0.1:${port}/api/tests`);
+      assertEquals(res.status, 200);
+      const tests = await res.json() as { uri: string }[];
+      assert(
+        tests.some((t) => t.uri === "features/hello.feature"),
+        "the valid feature is still listed",
+      );
+    } finally {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // exited
+      }
+      await proc.output().catch(() => {});
+    }
   },
 });
 
