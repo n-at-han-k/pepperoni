@@ -63,12 +63,20 @@ export const go: Language = {
   // godog keeps its options in Go code; read `Paths: []string{...}` from the tests.
   async loadConfiguration(root) {
     const paths: string[] = [];
-    for await (const entry of Deno.readDir(root)) {
-      if (!entry.name.endsWith("_test.go")) continue;
-      const source = await Deno.readTextFile(path.join(root, entry.name));
-      const match = source.match(/Paths:\s*\[\]string\{([^}]*)\}/);
-      if (match) paths.push(...[...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
-    }
+    const scan = async (dir: string): Promise<void> => {
+      for await (const entry of Deno.readDir(dir)) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory) {
+          if (entry.name === "vendor" || entry.name === "testdata" || entry.name.startsWith(".")) continue;
+          await scan(full);
+        } else if (entry.name.endsWith("_test.go")) {
+          const source = await Deno.readTextFile(full);
+          const match = source.match(/Paths:\s*\[\]string\{([^}]*)\}/);
+          if (match) paths.push(...[...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+        }
+      }
+    };
+    await scan(root);
     return sourcesConfiguration(root, paths.length ? paths : ["features"]);
   },
 
@@ -123,9 +131,11 @@ export const go: Language = {
             });
           }
 
+          const godogArgs = ["--godog.format=events", "--godog.no-colors"];
+          if (options.failFast) godogArgs.push("--godog.stop-on-failure");
           const child = spawn(
             "go",
-            ["test", "-count=1", "-v", ".", "-args", "--godog.format=events", "--godog.no-colors", ...paths],
+            ["test", "-count=1", "-v", ".", "-args", ...godogArgs, ...paths],
             root,
             signal,
           );
@@ -134,8 +144,10 @@ export const go: Language = {
           let failed = false;
           let sawRunFinished = false;
           const at = (location = "") => {
-            const i = location.lastIndexOf(":");
-            return { file: location.slice(0, i), line: Number(location.slice(i + 1)) };
+            // godog may emit file:line or file:line:col (when given a file:line path).
+            const m = location.match(/^(.*):(\d+):(\d+)$/) ?? location.match(/^(.*):(\d+)$/);
+            if (m) return { file: m[1], line: Number(m[2]) };
+            return { file: location, line: 0 };
           };
           const startStep = (c: Case, index: number, ms: number) => {
             c.current = { index, started: ms };
@@ -237,6 +249,15 @@ export const go: Language = {
 
           const status = await child.status;
           if (!sawRunFinished) {
+            return {
+              success: false,
+              exception: {
+                type: "ProcessExited",
+                message: `go test exited with code ${status.code}\n${child.stderr()}`,
+              },
+            };
+          }
+          if (!status.success) {
             return {
               success: false,
               exception: {

@@ -37,7 +37,8 @@ export function messagesRuntime(
       let finished: { success: boolean; exception?: Exception } | undefined;
 
       const translate = (e: Envelope): Envelope | undefined => {
-        if (e.meta || e.source || e.parseError || e.testRunStarted) return;
+        if (e.meta || e.source || e.parseError) return e;
+        if (e.testRunStarted) return;
         if (e.gherkinDocument) {
           theirLines.set(e.gherkinDocument.uri!, astLines(e.gherkinDocument));
           return;
@@ -54,7 +55,10 @@ export function messagesRuntime(
         if (e.testRunFinished) {
           finished = {
             success: e.testRunFinished.success,
-            exception: e.testRunFinished.exception,
+            exception: e.testRunFinished.exception ??
+              (!e.testRunFinished.success && e.testRunFinished.message
+                ? { type: "Error", message: e.testRunFinished.message }
+                : undefined),
           };
           return;
         }

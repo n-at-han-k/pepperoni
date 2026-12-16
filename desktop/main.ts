@@ -37,13 +37,27 @@ const selection = {
 };
 
 if (args.list) {
-  const { plan, errors } = await runner.list(selection);
-  for (const { uri, location, name } of plan) console.log(`${uri}:${location.line}\t${name}`);
-  for (const { message } of errors) console.error(message);
-  Deno.exit(errors.length ? 1 : 0);
+  const envelopes = await runner.list(selection);
+  for (const e of envelopes) {
+    if (e.pickle) {
+      console.log(`${e.pickle.uri}:${e.pickle.location?.line ?? 0}\t${e.pickle.name}`);
+    } else if (e.parseError) {
+      const uri = e.parseError.source.uri ?? "";
+      const line = e.parseError.source.location?.line;
+      const loc = line ? `${uri}:${line}` : uri;
+      console.error(`${loc}: ${e.parseError.message}`);
+    }
+  }
+  Deno.exit(envelopes.some((e) => e.parseError) ? 1 : 0);
 }
 
-Deno.addSignalListener("SIGINT", () => runner.stop());
+const onSignal = () => runner.stop();
+Deno.addSignalListener("SIGINT", onSignal);
+try {
+  Deno.addSignalListener("SIGTERM", onSignal);
+} catch {
+  // SIGTERM not supported on this platform
+}
 const { success } = await runner.start(selection, (envelope) => {
   console.log(JSON.stringify(envelope));
 });

@@ -20,16 +20,16 @@ export const javascript: Language = {
 
   async loadConfiguration(root, configFile) {
     const { runConfiguration } = await loadConfiguration(
-      { file: configFile },
+      { file: path.isAbsolute(configFile) ? path.relative(root, configFile) : configFile },
       { cwd: root },
     );
     return runConfiguration;
   },
 
   runtime: (root, signal) =>
-    messagesRuntime(root, ({ sourcedPickles }) => {
+    messagesRuntime(root, ({ sourcedPickles, options }) => {
       const local = path.join(root, "node_modules", ".bin", "cucumber-js");
-      const args = ["--format", "message", ...locations(sourcedPickles)];
+      const args = ["--format", "message", ...runtimeArgs(options), ...locations(sourcedPickles)];
       let bin = "npx";
       try {
         Deno.statSync(local);
@@ -40,3 +40,12 @@ export const javascript: Language = {
       return spawn(bin, args, root, signal);
     }),
 };
+
+function runtimeArgs(options: { dryRun?: boolean; failFast?: boolean; retry?: number; strict?: boolean }): string[] {
+  const args: string[] = [];
+  if (options.dryRun) args.push("--dry-run");
+  if (options.failFast) args.push("--fail-fast");
+  if (typeof options.retry === "number" && options.retry > 0) args.push("--retry", String(options.retry));
+  if (options.strict === false) args.push("--no-strict");
+  return args;
+}
