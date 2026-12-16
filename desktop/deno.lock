@@ -9,6 +9,7 @@
     "npm:@types/react-dom@19": "19.3.0_@types+react@19.3.4",
     "npm:@types/react@19": "19.3.4",
     "npm:clsx@2": "2.1.1",
+    "npm:launch-editor@^2.14.2": "2.14.2",
     "npm:react-dom@19": "19.3.1_react@19.3.1",
     "npm:react@19": "19.3.1",
     "npm:rxjs@^7.8.2": "7.8.2",
@@ -300,6 +301,13 @@
         "seed-random"
       ]
     },
+    "launch-editor@2.14.2": {
+      "integrity": "sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==",
+      "dependencies": [
+        "picocolors",
+        "shell-quote"
+      ]
+    },
     "lodash.merge@4.6.2": {
       "integrity": "sha512-0KpjqXRVvrYyCsX1swR/XTK0va6VQkQM6MNo7PqW77ByjAhoARA8EfrP1N4+KlKj8YS0ZUCtRT/YUuhyYDujIQ=="
     },
@@ -406,6 +414,9 @@
     "semver@7.8.5": {
       "integrity": "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==",
       "bin": true
+    },
+    "shell-quote@1.12.0": {
+      "integrity": "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="
     },
     "source-map-support@0.5.21": {
       "integrity": "sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==",
@@ -522,6 +533,7 @@
       "npm:@types/react-dom@19",
       "npm:@types/react@19",
       "npm:clsx@2",
+      "npm:launch-editor@^2.14.2",
       "npm:react-dom@19",
       "npm:react@19",
       "npm:rxjs@^7.8.2",

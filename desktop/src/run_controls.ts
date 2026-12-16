@@ -11,19 +11,36 @@ import type { RunSelection } from "./run_state.ts";
 export interface RunControls {
   run(selection?: RunSelection): void;
   stop(): void;
+  openFile(path: string, line?: number, column?: number): void;
   dispose(): void;
 }
 
-type RunCommand = { type: "run"; selection: RunSelection } | { type: "stop" };
+type RunCommand =
+  | { type: "run"; selection: RunSelection }
+  | { type: "stop" }
+  | { type: "open"; path: string; line?: number; column?: number };
 
 async function sendCommand(command: RunCommand): Promise<void> {
-  const response = command.type === "run"
-    ? await fetch("/api/run", {
+  let response: Response;
+  if (command.type === "run") {
+    response = await fetch("/api/run", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(command.selection),
-    })
-    : await fetch("/api/stop", { method: "POST" });
+    });
+  } else if (command.type === "stop") {
+    response = await fetch("/api/stop", { method: "POST" });
+  } else {
+    response = await fetch("/api/open", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: command.path,
+        line: command.line,
+        column: command.column,
+      }),
+    });
+  }
 
   if (!response.ok) {
     const text = await response.text();
@@ -48,6 +65,7 @@ export function createRunControls(): RunControls {
   return {
     run: (selection = {}) => commands$.next({ type: "run", selection }),
     stop: () => commands$.next({ type: "stop" }),
+    openFile: (path, line, column) => commands$.next({ type: "open", path, line, column }),
     dispose: () => {
       subscription.unsubscribe();
       commands$.complete();

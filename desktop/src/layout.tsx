@@ -26,6 +26,7 @@ const STYLES = `
   .run-button.primary:hover:not(:disabled) { background: #0050b8; }
   .run-button.stop { color: #b42318; }
   .run-button[aria-label^="Run"] { margin-right: 0.4rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
+  .run-button.open-button { margin-left: 0.35rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
   .kw { font-weight: 600; }

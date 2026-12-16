@@ -96,6 +96,35 @@ function RunButton({
   );
 }
 
+function OpenButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="run-button open-button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={(event) => {
+        stopTreeEvent(event);
+        onClick?.();
+      }}
+      onKeyDown={stopTreeEvent}
+    >
+      {children}
+    </button>
+  );
+}
+
 function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }) {
   const running = run.status === "running";
   const tests = Object.values(run.tests);
@@ -135,13 +164,46 @@ function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }
 }
 
 /** One step: keyword, text, and an optional doc string or data table. */
-function StepLabel({ step, state }: { step: StepView; state?: StepState }) {
+function StepLabel({
+  step,
+  state,
+  controls,
+  featureUri,
+}: {
+  step: StepView;
+  state?: StepState;
+  controls?: RunControls;
+  featureUri: string;
+}) {
+  const definition = step.definition;
+  const featureLabel = step.line !== undefined
+    ? `Open feature file ${featureUri}:${step.line}`
+    : `Open feature file ${featureUri}`;
+  const definitionLabel = definition
+    ? `Open step definition ${definition.uri}${
+      definition.line !== undefined ? `:${definition.line}` : ""
+    }`
+    : "No step definition found";
   return (
     <span className="node-label">
       <span className="node-line">
         <span className="kw">{step.keyword}</span>
         {step.text}
         <StatusBadge state={state} />
+        <OpenButton
+          label={featureLabel}
+          onClick={() => controls?.openFile(featureUri, step.line)}
+        >
+          ↗
+        </OpenButton>
+        <OpenButton
+          label={definitionLabel}
+          disabled={!definition}
+          onClick={() =>
+            definition && controls?.openFile(definition.uri, definition.line, definition.column)}
+        >
+          {"{}"}
+        </OpenButton>
       </span>
       {step.docString != null && <pre>{step.docString}</pre>}
       {step.rows && (
@@ -195,7 +257,14 @@ function TestNode({
       {test.steps.map((step, i) => (
         <Tree
           key={i}
-          label={<StepLabel step={step} state={state?.steps?.[i]} />}
+          label={
+            <StepLabel
+              step={step}
+              state={state?.steps?.[i]}
+              controls={controls}
+              featureUri={test.uri}
+            />
+          }
           open={false}
           hover
         />
@@ -307,6 +376,12 @@ function FeatureNode({
             />
             {feature.name}
             <span className="uri">{feature.uri}</span>
+            <OpenButton
+              label={`Open feature file ${feature.uri}`}
+              onClick={() => controls?.openFile(feature.uri)}
+            >
+              ↗
+            </OpenButton>
           </span>
         </span>
       }
