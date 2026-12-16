@@ -10,10 +10,19 @@ const STYLES = `
   .tag { background: #eef; border-radius: 3px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.8em; }
   .status { margin-left: 0.5rem; border-radius: 3px; padding: 0 0.35rem; font-size: 0.75em; font-weight: 600; text-transform: uppercase; background: #eee; color: #444; }
   .status-passed { background: #e3f6e8; color: #176c33; }
-  .status-failed, .status-undefined, .status-ambiguous { background: #fde8e8; color: #b42318; }
+  .status-failed, .status-undefined, .status-ambiguous, .status-errored { background: #fde8e8; color: #b42318; }
   .status-running { background: #e6f0ff; color: #175cd3; }
-  .status-skipped, .status-pending { background: #f2f2f2; color: #666; }
+  .status-skipped, .status-pending, .status-stopped { background: #f2f2f2; color: #666; }
   .message { color: #b42318; font-size: 0.85em; margin-left: 0.5rem; white-space: pre-wrap; }
+  .toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+  .summary { color: #444; font-size: 0.85em; }
+  .run-button { border: 1px solid #ccc; background: #fff; border-radius: 3px; cursor: pointer; padding: 0.1rem 0.45rem; font: inherit; color: #333; }
+  .run-button:hover:not(:disabled) { background: #f0f0f0; }
+  .run-button:disabled { opacity: 0.4; cursor: default; }
+  .run-button.primary { background: #0060df; border-color: #0060df; color: #fff; }
+  .run-button.primary:hover:not(:disabled) { background: #0050b8; }
+  .run-button.stop { color: #b42318; }
+  .run-button[aria-label^="Run"] { margin-right: 0.4rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
   .kw { font-weight: 600; }

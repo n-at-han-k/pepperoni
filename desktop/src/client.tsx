@@ -4,12 +4,17 @@ import { TestList } from "./tests.tsx";
 import type { TestView } from "./types.ts";
 import { createRunStore } from "./run_store.ts";
 import { connectRunEvents } from "./run_events.ts";
+import { createRunControls } from "./run_controls.ts";
 
 const data = JSON.parse(document.getElementById("test-data")!.textContent!) as TestView[];
 const root = document.getElementById("tree")!;
 
 const store = createRunStore();
 const disconnect = connectRunEvents(store);
-window.addEventListener("pagehide", disconnect, { once: true });
+const controls = createRunControls();
+window.addEventListener("pagehide", () => {
+  disconnect();
+  controls.dispose();
+}, { once: true });
 
-hydrateRoot(root, <TestList tests={data} store={store} />);
+hydrateRoot(root, <TestList tests={data} store={store} controls={controls} />);

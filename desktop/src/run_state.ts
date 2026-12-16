@@ -29,7 +29,15 @@ export interface RunState {
   status: RunStatus;
   runId?: string;
   durationMs?: number;
+  message?: string;
   tests: Record<string, TestState>;
+}
+
+/** The subset of a run request sent from the UI. */
+export interface RunSelection {
+  paths?: string[];
+  names?: string[];
+  tags?: string;
 }
 
 export const EMPTY_RUN_STATE: RunState = { status: "idle", tests: {} };
@@ -60,7 +68,7 @@ export type RunEvent =
     message?: string;
     steps?: Record<number, StepState>;
   }
-  | { type: "runFinished"; status: RunStatus; durationMs?: number };
+  | { type: "runFinished"; status: RunStatus; durationMs?: number; message?: string };
 
 export function applyRunEvent(state: RunState, event: RunEvent): RunState {
   switch (event.type) {
@@ -70,8 +78,7 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
     case "runStarted":
       return { status: "running", runId: event.runId, tests: {} };
 
-    case "testStarted": {
-      const previous = state.tests[event.key];
+    case "testStarted":
       return {
         ...state,
         status: "running",
@@ -79,11 +86,10 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
           ...state.tests,
           [event.key]: {
             status: "running",
-            steps: previous?.steps ?? {},
+            steps: {},
           },
         },
       };
-    }
 
     case "stepFinished": {
       const previous = state.tests[event.key] ?? { status: "running" as const, steps: {} };
@@ -124,6 +130,11 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
     }
 
     case "runFinished":
-      return { ...state, status: event.status, durationMs: event.durationMs };
+      return {
+        ...state,
+        status: event.status,
+        durationMs: event.durationMs,
+        message: event.message,
+      };
   }
 }

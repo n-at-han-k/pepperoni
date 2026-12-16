@@ -7,6 +7,7 @@ import {
   type StepState,
   type TestState,
 } from "./run_state.ts";
+import type { RunControls } from "./run_controls.ts";
 import type { RunStore } from "./run_store.ts";
 import type { StepView, TestView } from "./types.ts";
 
@@ -43,6 +44,76 @@ function StatusBadge({ state }: { state?: StepState | TestState }) {
   );
 }
 
+/** Keep a label button from triggering the Tree row's click/keyboard handlers. */
+function stopTreeEvent(event: { stopPropagation(): void }) {
+  event.stopPropagation();
+}
+
+function RunButton({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="run-button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={(event) => {
+        stopTreeEvent(event);
+        onClick?.();
+      }}
+      onKeyDown={stopTreeEvent}
+    >
+      ▶
+    </button>
+  );
+}
+
+function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }) {
+  const running = run.status === "running";
+  const tests = Object.values(run.tests);
+  const passed = tests.filter((test) => test.status === "passed").length;
+  const failed = tests.filter((test) =>
+    test.status === "failed" || test.status === "undefined" ||
+    test.status === "ambiguous" || test.status === "unknown"
+  ).length;
+
+  return (
+    <div className="toolbar">
+      <button
+        type="button"
+        className="run-button primary"
+        disabled={running}
+        onClick={() => controls?.run({})}
+      >
+        Run all
+      </button>
+      <button
+        type="button"
+        className="run-button stop"
+        disabled={!running}
+        onClick={() => controls?.stop()}
+      >
+        Stop
+      </button>
+      <span className={`status status-${run.status}`}>{run.status}</span>
+      {(passed > 0 || failed > 0) && (
+        <span className="summary">
+          {passed} passed{failed > 0 ? `, ${failed} failed` : ""}
+        </span>
+      )}
+      {run.message && <span className="message">{run.message}</span>}
+    </div>
+  );
+}
+
 /** One step: keyword, text, and an optional doc string or data table. */
 function StepLabel({ step, state }: { step: StepView; state?: StepState }) {
   return (
@@ -67,9 +138,25 @@ function StepLabel({ step, state }: { step: StepView; state?: StepState }) {
 }
 
 /** A single scenario / example, expanding into its steps. */
-function TestNode({ test, state }: { test: TestView; state?: TestState }) {
+function TestNode({
+  test,
+  state,
+  controls,
+  running,
+}: {
+  test: TestView;
+  state?: TestState;
+  controls?: RunControls;
+  running: boolean;
+}) {
+  const key = testKey(test);
   const label = (
     <>
+      <RunButton
+        label={`Run ${test.name}`}
+        disabled={running}
+        onClick={() => controls?.run({ paths: [key] })}
+      />
       {test.name}
       <span className="line">:{test.line}</span>
       {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
@@ -92,9 +179,18 @@ function TestNode({ test, state }: { test: TestView; state?: TestState }) {
 }
 
 /** All tests as a tree grouped by the feature file they come from. */
-export function TestList({ tests, store }: { tests: TestView[]; store?: RunStore }) {
+export function TestList({
+  tests,
+  store,
+  controls,
+}: {
+  tests: TestView[];
+  store?: RunStore;
+  controls?: RunControls;
+}) {
   const run = useRunState(store);
   if (tests.length === 0) return <p>No tests found.</p>;
+  const running = run.status === "running";
 
   const byUri = new Map<string, TestView[]>();
   for (const test of tests) {
@@ -104,25 +200,41 @@ export function TestList({ tests, store }: { tests: TestView[]; store?: RunStore
   }
 
   return (
-    <Tree label={`Tests (${tests.length})`} open hover>
-      {[...byUri].map(([uri, group]) => (
-        <Tree
-          key={uri}
-          label={
-            <>
-              {group[0].feature}
-              <span className="uri">{uri}</span>
-            </>
-          }
-          open
-          hover
-        >
-          {group.map((test) => {
-            const key = testKey(test);
-            return <TestNode key={key} test={test} state={run.tests[key]} />;
-          })}
-        </Tree>
-      ))}
-    </Tree>
+    <>
+      <RunToolbar run={run} controls={controls} />
+      <Tree label={`Tests (${tests.length})`} open hover>
+        {[...byUri].map(([uri, group]) => (
+          <Tree
+            key={uri}
+            label={
+              <>
+                <RunButton
+                  label={`Run ${group[0].feature}`}
+                  disabled={running}
+                  onClick={() => controls?.run({ paths: [uri] })}
+                />
+                {group[0].feature}
+                <span className="uri">{uri}</span>
+              </>
+            }
+            open
+            hover
+          >
+            {group.map((test) => {
+              const key = testKey(test);
+              return (
+                <TestNode
+                  key={key}
+                  test={test}
+                  state={run.tests[key]}
+                  controls={controls}
+                  running={running}
+                />
+              );
+            })}
+          </Tree>
+        ))}
+      </Tree>
+    </>
   );
 }

@@ -171,7 +171,7 @@
           echo v${laufeyVersion} > $laufeyDir/.downloaded
 
           deno bundle --frozen --platform browser --minify -o dist/client.js src/client.tsx
-          deno desktop --cached-only --frozen --allow-read --allow-env --allow-net --backend webview \
+          deno desktop --cached-only --frozen --allow-read --allow-env --allow-net --allow-run --allow-sys --backend webview \
             --include dist/client.js --output ./${pname} main.ts
           runHook postBuild
         '';
