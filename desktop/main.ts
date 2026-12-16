@@ -10,6 +10,7 @@ import type { Envelope, FeatureChild, GherkinDocument, RuleChild, Step } from "@
 import { languages } from "./languages/index.ts";
 import { Runner } from "./runner.ts";
 import type { TestView } from "./src/types.ts";
+import { EMPTY_RUN_STATE, type RunEvent } from "./src/run_state.ts";
 import { renderPage } from "./src/render.tsx";
 
 const { values: args, positionals } = parseArgs({
@@ -85,10 +86,66 @@ async function listTests(): Promise<TestView[]> {
   });
 }
 
+const encoder = new TextEncoder();
+
+function sseEvent(event: RunEvent): Uint8Array {
+  return encoder.encode(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+/** Long-lived SSE stream of run events; the first event is always a snapshot. */
+function eventStream(request: Request): Response {
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    if (timer !== undefined) clearInterval(timer);
+    try {
+      controller?.close();
+    } catch {
+      // already closed by the client
+    }
+  };
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c;
+      c.enqueue(sseEvent({ type: "snapshot", state: EMPTY_RUN_STATE }));
+      timer = setInterval(() => {
+        try {
+          c.enqueue(encoder.encode(": ping\n\n"));
+        } catch {
+          cleanup();
+        }
+      }, 15_000);
+      request.signal.addEventListener("abort", cleanup, { once: true });
+    },
+    cancel() {
+      cleanup();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      "connection": "keep-alive",
+    },
+  });
+}
+
 Deno.serve(
   { hostname: "127.0.0.1", port: Number(Deno.env.get("PORT") ?? "8787") },
   async (request) => {
     const url = new URL(request.url);
+    if (url.pathname === "/api/events") {
+      if (request.method !== "GET") {
+        return new Response("method not allowed", { status: 405 });
+      }
+      return eventStream(request);
+    }
     if (url.pathname === "/api/tests") {
       return Response.json(await listTests());
     }

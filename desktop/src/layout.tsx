@@ -8,6 +8,12 @@ const STYLES = `
   .name { font-weight: 600; }
   .line { color: #666; font-size: 0.85em; margin-left: 0.5rem; }
   .tag { background: #eef; border-radius: 3px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.8em; }
+  .status { margin-left: 0.5rem; border-radius: 3px; padding: 0 0.35rem; font-size: 0.75em; font-weight: 600; text-transform: uppercase; background: #eee; color: #444; }
+  .status-passed { background: #e3f6e8; color: #176c33; }
+  .status-failed, .status-undefined, .status-ambiguous { background: #fde8e8; color: #b42318; }
+  .status-running { background: #e6f0ff; color: #175cd3; }
+  .status-skipped, .status-pending { background: #f2f2f2; color: #666; }
+  .message { color: #b42318; font-size: 0.85em; margin-left: 0.5rem; white-space: pre-wrap; }
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
   .kw { font-weight: 600; }
