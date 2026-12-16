@@ -7,7 +7,10 @@
   outputs =
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = [ ./generate-feature/flake-module.nix ];
+      imports = [
+        ./generate-feature/flake-module.nix
+        ./desktop/flake-module.nix
+      ];
 
       systems = [
         "x86_64-linux"

@@ -1,0 +1,18 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@cucumber/gherkin@43.1.1": "43.1.1",
+    "npm:@cucumber/messages@35.0.0": "35.0.0"
+  },
+  "npm": {
+    "@cucumber/gherkin@43.1.1": {
+      "integrity": "sha512-kGVUDx9jAkp7f2kCJ24+tRdudTn/OVbfsRX5ejQdRfU2dkfzyZ109ZkQgU/KDTswmtJ58dEKWal/Jjbi2Y9cIA==",
+      "dependencies": [
+        "@cucumber/messages"
+      ]
+    },
+    "@cucumber/messages@35.0.0": {
+      "integrity": "sha512-lubB5srgXxXwz9uVIJXdk4dm+CdKj7qfrGNHqFvlBtt4wrUb9413KBOJUpdUWTasJmQe9pYAa2rYNIl3yfW4Ag=="
+    }
+  }
+}

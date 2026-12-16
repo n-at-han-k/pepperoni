@@ -1,0 +1,12 @@
+{
+  "name": "pepperoni-desktop",
+  "version": "0.1.0",
+  "exports": "./main.ts",
+  "desktop": {
+    "app": {
+      "name": "Pepperoni",
+      "identifier": "com.nathan.pepperoni"
+    },
+    "backend": "webview"
+  }
+}

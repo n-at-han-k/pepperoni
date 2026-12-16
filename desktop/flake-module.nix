@@ -1,0 +1,128 @@
+{ ... }:
+{
+  perSystem =
+    { pkgs, lib, ... }:
+    let
+      pname = "pepperoni-desktop";
+      version = "0.1.0";
+      src = ./.;
+      deno = pkgs.deno;
+
+      # `deno desktop` downloads a prebuilt runtime (libdenort) at build time.
+      # The nix sandbox has no network, so fetch it here and hand it to deno
+      # via DENORT_DESKTOP_BIN. Must match the deno version.
+      #
+      # It also downloads the prebuilt "laufey" webview launcher into
+      # $DENO_DIR/laufey/<ver>/webview/<triple>/, so pre-seed that too.
+      # Both versions are pinned by the deno release: bump the hashes when
+      # nixpkgs bumps deno (the build will tell you the new laufey version).
+      laufeyVersion = "0.7.0";
+      targets = {
+        x86_64-linux = {
+          triple = "x86_64-unknown-linux-gnu";
+          libdenortHash = "sha256-K6KeOvGYNy80h0zF5uRetr7OgAuerBenMRJL79Saj7I=";
+          laufeyHash = "sha256-b0xeBfk0Eowdd/ehzI6FkzEXHPiomg0uGfXAfPCBsjU=";
+        };
+      };
+      target =
+        targets.${pkgs.stdenv.hostPlatform.system}
+          or (throw "pepperoni-desktop: no prebuilt hashes for ${pkgs.stdenv.hostPlatform.system}");
+      libdenortZip = pkgs.fetchurl {
+        url = "https://dl.deno.land/release/v${deno.version}/libdenort-${target.triple}.zip";
+        hash = target.libdenortHash;
+      };
+      laufeyTarball = pkgs.fetchurl {
+        url = "https://github.com/littledivy/laufey/releases/download/v${laufeyVersion}/laufey-webview-${target.triple}.tar.gz";
+        hash = target.laufeyHash;
+      };
+
+      # npm dependencies, fetched with network access (fixed-output derivation).
+      denoDeps = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-deps-${version}";
+        inherit src;
+        nativeBuildInputs = [
+          deno
+          pkgs.cacert
+        ];
+        dontConfigure = true;
+        buildPhase = ''
+          export DENO_DIR=$out
+          deno install --frozen --entrypoint main.ts
+        '';
+        # Keep only the extracted npm tarballs: sqlite caches and registry
+        # packuments (registry.json) change over time and would break the hash.
+        installPhase = ''
+          find $out -maxdepth 1 -type f -delete
+          rm -rf $out/gen $out/remote $out/location_data
+          find $out/npm -name registry.json -delete
+        '';
+        dontFixup = true;
+        outputHashMode = "recursive";
+        outputHashAlgo = "sha256";
+        outputHash = "sha256-2AV7xCYmDVDoqooYPbpt30xG5kQNxTmdjC479waTvy8=";
+      };
+
+      pkg = pkgs.stdenv.mkDerivation {
+        inherit pname version src;
+        nativeBuildInputs = with pkgs; [
+          deno
+          unzip
+          autoPatchelfHook
+          makeWrapper
+          wrapGAppsHook3
+        ];
+        buildInputs = with pkgs; [
+          gtk3
+          cairo
+          glib
+          webkitgtk_4_1
+          libsoup_3
+          glib-networking
+          stdenv.cc.cc.lib
+        ];
+        dontStrip = true;
+        dontWrapGApps = true;
+        buildPhase = ''
+          runHook preBuild
+          export HOME=$TMPDIR
+          export DENO_DIR=$TMPDIR/deno
+          cp -r ${denoDeps} $DENO_DIR
+          chmod -R u+w $DENO_DIR
+
+          mkdir -p $TMPDIR/denort
+          unzip -q ${libdenortZip} -d $TMPDIR/denort
+          export DENORT_DESKTOP_BIN=$(echo $TMPDIR/denort/libdenort*)
+
+          laufeyDir=$DENO_DIR/laufey/${laufeyVersion}/webview/${target.triple}
+          mkdir -p $laufeyDir
+          tar xzf ${laufeyTarball} -C $laufeyDir
+          echo v${laufeyVersion} > $laufeyDir/.downloaded
+
+          deno desktop --cached-only --frozen --allow-read --allow-env --allow-net --backend webview --output ./${pname} main.ts
+          runHook postBuild
+        '';
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/lib $out/share/applications
+          cp -r ./${pname} $out/lib/${pname}
+          mv $out/lib/${pname}/*.desktop $out/share/applications/
+          runHook postInstall
+        '';
+        # The launcher must stay next to its .so, so wrap from bin/ instead of
+        # letting wrapGAppsHook wrap in place.
+        postFixup = ''
+          makeWrapper $out/lib/${pname}/${pname} $out/bin/${pname} \
+            "''${gappsWrapperArgs[@]}" \
+            --set LAUFEY_RUNTIME_PATH $out/lib/${pname}/${pname}.so
+        '';
+        meta.mainProgram = pname;
+      };
+    in
+    {
+      packages.desktop = pkg;
+      apps.desktop = {
+        type = "app";
+        program = "${pkg}/bin/${pname}";
+      };
+    };
+}
