@@ -1,10 +1,8 @@
 #!/usr/bin/env -S deno run -A
 /**
- * pepperoni --language <javascript|ruby|go> [--root dir] [--list]
- *           [--name regex]... [--tags expr] [file.feature[:line]]...
+ * pepperoni --language <javascript|ruby|go> [--root dir]
  *
- * --list prints the tests; otherwise runs them and writes every Cucumber
- * Message to stdout as NDJSON. Ctrl-C stops the run.
+ * Opens the Pepperoni desktop window listing the project's tests.
  */
 import { parseArgs } from "node:util";
 import path from "node:path";
@@ -19,7 +17,6 @@ const { values: args, positionals } = parseArgs({
     root: { type: "string" },
     name: { type: "string", multiple: true },
     tags: { type: "string" },
-    list: { type: "boolean" },
   },
 });
 
@@ -36,29 +33,55 @@ const selection = {
   tags: args.tags,
 };
 
-if (args.list) {
-  const envelopes = await runner.list(selection);
-  for (const e of envelopes) {
-    if (e.pickle) {
-      console.log(`${e.pickle.uri}:${e.pickle.location?.line ?? 0}\t${e.pickle.name}`);
-    } else if (e.parseError) {
-      const uri = e.parseError.source.uri ?? "";
-      const line = e.parseError.source.location?.line;
-      const loc = line ? `${uri}:${line}` : uri;
-      console.error(`${loc}: ${e.parseError.message}`);
-    }
+const page = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pepperoni</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; }
+  ul { list-style: none; padding: 0; }
+  li { padding: 0.35rem 0; border-bottom: 1px solid #eee; }
+  .where { color: #666; font-size: 0.85em; margin-left: 0.75rem; }
+</style>
+</head>
+<body>
+<h1>Tests</h1>
+<ul id="tests">Loading...</ul>
+<script>
+fetch("/api/tests").then((r) => r.json()).then((tests) => {
+  document.querySelector("h1").textContent = "Tests (" + tests.length + ")";
+  const list = document.getElementById("tests");
+  list.innerHTML = "";
+  for (const t of tests) {
+    const li = document.createElement("li");
+    li.textContent = t.name;
+    const where = document.createElement("span");
+    where.className = "where";
+    where.textContent = t.uri + ":" + t.line;
+    li.appendChild(where);
+    list.appendChild(li);
   }
-  Deno.exit(envelopes.some((e) => e.parseError) ? 1 : 0);
-}
-
-const onSignal = () => runner.stop();
-Deno.addSignalListener("SIGINT", onSignal);
-try {
-  Deno.addSignalListener("SIGTERM", onSignal);
-} catch {
-  // SIGTERM not supported on this platform
-}
-const { success } = await runner.start(selection, (envelope) => {
-  console.log(JSON.stringify(envelope));
 });
-Deno.exit(success ? 0 : 1);
+</script>
+</body>
+</html>`;
+
+Deno.serve(
+  { hostname: "127.0.0.1", port: Number(Deno.env.get("PORT") ?? "8787") },
+  async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/tests") {
+      const envelopes = await runner.list(selection);
+      const tests = envelopes.flatMap((e) =>
+        e.pickle
+          ? [{ name: e.pickle.name, uri: e.pickle.uri, line: e.pickle.location?.line ?? 0 }]
+          : [],
+      );
+      return Response.json(tests);
+    }
+    return new Response(page, {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  },
+);

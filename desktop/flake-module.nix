@@ -144,9 +144,17 @@
         '';
         meta.mainProgram = pname;
       };
+
+      demo = pkgs.writeShellApplication {
+        name = "pepperoni-demo";
+        text = ''
+          exec ${pkg}/bin/${pname} --language javascript --root ${./demo}
+        '';
+      };
     in
     {
       packages.desktop = pkg;
+      packages.demo = demo;
       packages.cucumber-patched = cucumberPatched;
       devShells.desktop = pkgs.mkShell {
         packages = [
@@ -157,6 +165,10 @@
       apps.desktop = {
         type = "app";
         program = "${pkg}/bin/${pname}";
+      };
+      apps.demo = {
+        type = "app";
+        program = "${demo}/bin/pepperoni-demo";
       };
     };
 }
