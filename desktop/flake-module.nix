@@ -89,6 +89,8 @@
           export DENO_DIR=$out
           ${linkCucumber}
           deno install --frozen --entrypoint main.ts
+          # Also caches the esbuild npm package that `deno bundle` uses.
+          deno bundle --frozen --platform browser -o $TMPDIR/client.js src/client.tsx
         '';
         # Keep only the extracted npm tarballs: sqlite caches and registry
         # packuments (registry.json) change over time and would break the hash.
@@ -168,7 +170,9 @@
           tar xzf ${laufeyTarball} -C $laufeyDir
           echo v${laufeyVersion} > $laufeyDir/.downloaded
 
-          deno desktop --cached-only --frozen --allow-read --allow-env --allow-net --backend webview --output ./${pname} main.ts
+          deno bundle --frozen --platform browser --minify -o dist/client.js src/client.tsx
+          deno desktop --cached-only --frozen --allow-read --allow-env --allow-net --backend webview \
+            --include dist/client.js --output ./${pname} main.ts
           runHook postBuild
         '';
         installPhase = ''

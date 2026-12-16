@@ -11,10 +11,12 @@
         "patch"
       ]
     },
+    "bundle": "deno bundle --platform browser --minify -o dist/client.js src/client.tsx",
     "start": {
       "command": "deno run -A main.ts",
       "dependencies": [
-        "patch"
+        "patch",
+        "bundle"
       ]
     }
   },

@@ -30,6 +30,10 @@ if (!language) {
 }
 
 const runner = await Runner.open(language, path.resolve(args.root ?? "."));
+
+// The hydration client is bundled ahead of time (`deno task bundle`) and
+// embedded in the desktop binary with `--include dist/client.js`.
+const clientJs = await Deno.readTextFile(new URL("./dist/client.js", import.meta.url));
 const selection = {
   paths: positionals,
   names: args.name,
@@ -87,6 +91,11 @@ Deno.serve(
     const url = new URL(request.url);
     if (url.pathname === "/api/tests") {
       return Response.json(await listTests());
+    }
+    if (url.pathname === "/client.js") {
+      return new Response(clientJs, {
+        headers: { "content-type": "text/javascript; charset=utf-8" },
+      });
     }
     return new Response(renderPage(await listTests()), {
       headers: { "content-type": "text/html; charset=utf-8" },
