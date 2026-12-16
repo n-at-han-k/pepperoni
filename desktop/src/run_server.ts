@@ -130,6 +130,16 @@ export class RunController {
 
     const settlePending = (status: TestStatus, message?: string) => {
       for (const attempt of attempts.values()) {
+        for (const [index, step] of attempt.steps) {
+          if (step.status !== "running") continue;
+          attempt.steps.set(index, { ...step, status: "skipped" });
+          this.#emit({
+            type: "stepFinished",
+            key: attempt.key,
+            step: index,
+            status: "skipped",
+          });
+        }
         const steps: Record<number, StepState> = {};
         for (const [index, step] of attempt.steps) steps[index] = step;
         this.#emit({
@@ -192,6 +202,7 @@ export class RunController {
         const testCase = testCases.get(attempt.testCaseId);
         const index = testCase?.stepIndex.get(startedStep.testStepId);
         if (index !== undefined) {
+          attempt.steps.set(index, { status: "running" });
           this.#emit({ type: "stepStarted", key: attempt.key, step: index });
         }
         return;
@@ -252,40 +263,63 @@ export class RunController {
       if (envelope.testRunFinished) {
         const finish = envelope.testRunFinished;
         finished = true;
-        const status: RunStatus = this.#stopRequested
-          ? "stopped"
-          : finish.success
-          ? "passed"
-          : "failed";
-        this.#emit({
-          type: "runFinished",
-          status,
-          durationMs: Date.now() - startedAt,
-          message: finish.message || formatException(finish.exception),
-        });
+        if (this.#stopRequested) {
+          settlePending("skipped");
+          this.#emit({
+            type: "runFinished",
+            status: "stopped",
+            durationMs: Date.now() - startedAt,
+          });
+        } else {
+          const status: RunStatus = finish.success ? "passed" : "failed";
+          this.#emit({
+            type: "runFinished",
+            status,
+            durationMs: Date.now() - startedAt,
+            message: finish.message || formatException(finish.exception),
+          });
+        }
       }
     };
 
     try {
       const result = await this.#runner.start(selection, onEnvelope);
       if (!finished) {
-        settlePending(this.#stopRequested ? "skipped" : "failed", "Run ended before tests finished");
-        this.#emit({
-          type: "runFinished",
-          status: this.#stopRequested ? "stopped" : result?.success ? "passed" : "failed",
-          durationMs: Date.now() - startedAt,
-        });
+        if (this.#stopRequested) {
+          settlePending("skipped");
+          this.#emit({
+            type: "runFinished",
+            status: "stopped",
+            durationMs: Date.now() - startedAt,
+          });
+        } else {
+          settlePending("failed", "Run ended before tests finished");
+          this.#emit({
+            type: "runFinished",
+            status: result?.success ? "passed" : "failed",
+            durationMs: Date.now() - startedAt,
+          });
+        }
       }
     } catch (error) {
       if (!finished) {
-        const message = error instanceof Error ? error.message : String(error);
-        settlePending(this.#stopRequested ? "skipped" : "failed", message);
-        this.#emit({
-          type: "runFinished",
-          status: this.#stopRequested ? "stopped" : "errored",
-          durationMs: Date.now() - startedAt,
-          message,
-        });
+        if (this.#stopRequested) {
+          settlePending("skipped");
+          this.#emit({
+            type: "runFinished",
+            status: "stopped",
+            durationMs: Date.now() - startedAt,
+          });
+        } else {
+          const message = error instanceof Error ? error.message : String(error);
+          settlePending("failed", message);
+          this.#emit({
+            type: "runFinished",
+            status: "errored",
+            durationMs: Date.now() - startedAt,
+            message,
+          });
+        }
       }
     } finally {
       this.#active = false;
