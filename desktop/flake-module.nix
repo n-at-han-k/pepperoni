@@ -148,6 +148,12 @@
     {
       packages.desktop = pkg;
       packages.cucumber-patched = cucumberPatched;
+      devShells.desktop = pkgs.mkShell {
+        packages = [
+          deno
+          pkgs.nodejs_22
+        ];
+      };
       apps.desktop = {
         type = "app";
         program = "${pkg}/bin/${pname}";
