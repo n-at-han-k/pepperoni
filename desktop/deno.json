@@ -2,6 +2,32 @@
   "name": "pepperoni-desktop",
   "version": "0.1.0",
   "exports": "./main.ts",
+  "tasks": {
+    "patch": "nix build ..#cucumber-patched --out-link patches/cucumber",
+    "install": {
+      "command": "deno install",
+      "dependencies": [
+        "patch"
+      ]
+    },
+    "start": {
+      "command": "deno run -A main.ts",
+      "dependencies": [
+        "patch"
+      ]
+    }
+  },
+  "imports": {
+    "@cucumber/cucumber": "npm:@cucumber/cucumber@13.3.0",
+    "@cucumber/cucumber/api": "npm:@cucumber/cucumber@13.3.0/api",
+    "@cucumber/gherkin": "npm:@cucumber/gherkin@43.1.1",
+    "@cucumber/messages": "npm:@cucumber/messages@35.0.0",
+    "yaml": "npm:yaml@^2"
+  },
+  "nodeModulesDir": "auto",
+  "links": [
+    "./patches/cucumber"
+  ],
   "desktop": {
     "app": {
       "name": "Pepperoni",

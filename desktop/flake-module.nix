@@ -36,6 +36,31 @@
         hash = target.laufeyHash;
       };
 
+      # @cucumber/cucumber with patches/cucumber.patch applied (adds the
+      # `externalRuntime` option to runCucumber). deno.json `links` points at
+      # ./patches/cucumber, which is this derivation's output:
+      #   nix build .#cucumber-patched --out-link desktop/patches/cucumber
+      cucumberPatched = pkgs.stdenvNoCC.mkDerivation {
+        pname = "cucumber-cucumber-patched";
+        version = "13.3.0";
+        src = pkgs.fetchurl {
+          url = "https://registry.npmjs.org/@cucumber/cucumber/-/cucumber-13.3.0.tgz";
+          hash = "sha512-6OSoj/SQogJwEjoNrPZ5gtyTDwbmtCDuzJ/hc81nOVhwEBAO6ypgdWd+qCScOdyZxgtQvUWG534LBWb5h9/Y8Q==";
+        };
+        patches = [ ./patches/cucumber.patch ];
+        dontConfigure = true;
+        dontBuild = true;
+        installPhase = "cp -r . $out";
+        dontFixup = true;
+      };
+
+      # Put the patched package where deno.json `links` expects it.
+      linkCucumber = ''
+        rm -rf patches/cucumber
+        cp -r ${cucumberPatched} patches/cucumber
+        chmod -R u+w patches/cucumber
+      '';
+
       # npm dependencies, fetched with network access (fixed-output derivation).
       denoDeps = pkgs.stdenvNoCC.mkDerivation {
         name = "${pname}-deps-${version}";
@@ -47,6 +72,7 @@
         dontConfigure = true;
         buildPhase = ''
           export DENO_DIR=$out
+          ${linkCucumber}
           deno install --frozen --entrypoint main.ts
         '';
         # Keep only the extracted npm tarballs: sqlite caches and registry
@@ -59,7 +85,7 @@
         dontFixup = true;
         outputHashMode = "recursive";
         outputHashAlgo = "sha256";
-        outputHash = "sha256-2AV7xCYmDVDoqooYPbpt30xG5kQNxTmdjC479waTvy8=";
+        outputHash = "sha256-qbv4hMnx9K/3kl6UdIqWT9INRoONd60Eobcs5x9x0FE=";
       };
 
       pkg = pkgs.stdenv.mkDerivation {
@@ -88,6 +114,7 @@
           export DENO_DIR=$TMPDIR/deno
           cp -r ${denoDeps} $DENO_DIR
           chmod -R u+w $DENO_DIR
+          ${linkCucumber}
 
           mkdir -p $TMPDIR/denort
           unzip -q ${libdenortZip} -d $TMPDIR/denort
@@ -120,6 +147,7 @@
     in
     {
       packages.desktop = pkg;
+      packages.cucumber-patched = cucumberPatched;
       apps.desktop = {
         type = "app";
         program = "${pkg}/bin/${pname}";
