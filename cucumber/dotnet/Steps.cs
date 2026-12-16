@@ -6,8 +6,14 @@ namespace Pepperoni.Cucumber;
 public class Steps
 {
     [When("I ...")]
-    public void WhenI() {}
+    public void WhenI()
+    {
+        throw new PendingStepException();
+    }
 
     [Then("...")]
-    public void Then() {}
+    public void Then()
+    {
+        throw new PendingStepException();
+    }
 }

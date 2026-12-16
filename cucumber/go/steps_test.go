@@ -7,8 +7,8 @@ import (
 )
 
 func initializeScenario(sc *godog.ScenarioContext) {
-	sc.When(`I ...`, func() error { return nil })
-	sc.Then(`...`, func() error { return nil })
+	sc.When(`I ...`, func() error { return godog.ErrPending })
+	sc.Then(`...`, func() error { return godog.ErrPending })
 }
 
 func TestFeatures(t *testing.T) {

@@ -3,5 +3,5 @@ use warnings;
 
 use Test::BDD::Cucumber::StepFile;
 
-When qr/^I \.\.\.$/, sub { 1 };
-Then qr/^\.\.\.$/, sub { 1 };
+When qr/^I \.\.\.$/, sub { die "not implemented\n" };
+Then qr/^\.\.\.$/, sub { die "not implemented\n" };

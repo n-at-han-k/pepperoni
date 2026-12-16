@@ -1,11 +1,11 @@
 defmodule PepperoniCucumber.Context do
   use WhiteBread.Context
 
-  when_ "I ...", fn state ->
-    {:ok, state}
+  when_ "I ...", fn _state ->
+    raise "not implemented"
   end
 
-  then_ "...", fn state ->
-    {:ok, state}
+  then_ "...", fn _state ->
+    raise "not implemented"
   end
 end

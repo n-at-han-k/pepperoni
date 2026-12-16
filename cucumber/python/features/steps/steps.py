@@ -1,11 +1,12 @@
 from behave import then, when
+from behave.api.pending_step import StepNotImplementedError
 
 
 @when("I ...")
 def when_i(context):
-    pass
+    raise StepNotImplementedError()
 
 
 @then("...")
 def then_(context):
-    pass
+    raise StepNotImplementedError()

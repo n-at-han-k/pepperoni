@@ -1,5 +1,5 @@
 import { Then, When } from "@cucumber/cucumber";
 
-When("I ...", () => {});
+When("I ...", () => "pending");
 
-Then("...", () => {});
+Then("...", () => "pending");
