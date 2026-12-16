@@ -14,6 +14,9 @@ const STYLES = `
   .status-running { background: #e6f0ff; color: #175cd3; }
   .status-skipped, .status-pending, .status-stopped { background: #f2f2f2; color: #666; }
   .message { color: #b42318; font-size: 0.85em; margin-left: 0.5rem; white-space: pre-wrap; }
+  .node-label { display: block; width: 100%; box-sizing: border-box; }
+  .node-line { display: block; }
+  .error-message { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.15rem; padding: 0.4rem 0.6rem; background: #fde8e8; color: #b42318; border-left: 3px solid #b42318; border-radius: 3px; font-size: 0.85em; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
   .toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
   .summary { color: #444; font-size: 0.85em; }
   .run-button { border: 1px solid #ccc; background: #fff; border-radius: 3px; cursor: pointer; padding: 0.1rem 0.45rem; font: inherit; color: #333; }
@@ -42,6 +45,8 @@ const STYLES = `
   }
   .tree-item { list-style: outside none none; }
   .tree-group { margin: 0; padding: 0; list-style: outside none none; }
+  .tree-label > span { display: flex; align-items: baseline; width: 100%; }
+  .tree-arrow + span { flex: 1; min-width: 0; }
   .tree-label {
     cursor: default;
     line-height: 1.5;
@@ -56,6 +61,7 @@ const STYLES = `
     border-radius: var(--hover-radius);
   }
   .tree-arrow {
+    flex: none;
     margin: 0 0.7em 0 0.1em;
     display: inline-block;
     width: 0;

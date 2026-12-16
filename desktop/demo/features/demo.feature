@@ -7,3 +7,7 @@ Feature: Demo
   Scenario: Arithmetic
     When I add 2 and 3
     Then the result is 5
+
+  Scenario: Failing arithmetic
+    When I add 2 and 2
+    Then the result is 5

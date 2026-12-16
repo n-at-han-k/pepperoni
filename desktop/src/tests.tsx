@@ -31,17 +31,27 @@ function StatusBadge({ state }: { state?: StepState | TestState }) {
   ].filter(Boolean).join(" · ");
 
   return (
-    <>
-      <span
-        className={`status status-${state.status}`}
-        title={details || undefined}
-        aria-label={`Status: ${state.status}`}
-      >
-        {state.status}
-      </span>
-      {state.message && <span className="message">{state.message}</span>}
-    </>
+    <span
+      className={`status status-${state.status}`}
+      title={details || undefined}
+      aria-label={`Status: ${state.status}`}
+    >
+      {state.status}
+    </span>
   );
+}
+
+/** Collapse the blank lines Node assertion errors include between sections. */
+function formatErrorMessage(message: string): string {
+  return message
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .replace(/\n[ \t]*\n+/g, "\n");
+}
+
+function ErrorMessage({ message }: { message?: string }) {
+  if (!message) return null;
+  return <div className="error-message">{formatErrorMessage(message)}</div>;
 }
 
 /** Keep a label button from triggering the Tree row's click/keyboard handlers. */
@@ -117,10 +127,12 @@ function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }
 /** One step: keyword, text, and an optional doc string or data table. */
 function StepLabel({ step, state }: { step: StepView; state?: StepState }) {
   return (
-    <>
-      <span className="kw">{step.keyword}</span>
-      {step.text}
-      <StatusBadge state={state} />
+    <span className="node-label">
+      <span className="node-line">
+        <span className="kw">{step.keyword}</span>
+        {step.text}
+        <StatusBadge state={state} />
+      </span>
       {step.docString != null && <pre>{step.docString}</pre>}
       {step.rows && (
         <table>
@@ -133,7 +145,8 @@ function StepLabel({ step, state }: { step: StepView; state?: StepState }) {
           </tbody>
         </table>
       )}
-    </>
+      <ErrorMessage message={state?.message} />
+    </span>
   );
 }
 
@@ -151,17 +164,20 @@ function TestNode({
 }) {
   const key = testKey(test);
   const label = (
-    <>
-      <RunButton
-        label={`Run ${test.name}`}
-        disabled={running}
-        onClick={() => controls?.run({ paths: [key] })}
-      />
-      {test.name}
-      <span className="line">:{test.line}</span>
-      {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
-      <StatusBadge state={state} />
-    </>
+    <span className="node-label">
+      <span className="node-line">
+        <RunButton
+          label={`Run ${test.name}`}
+          disabled={running}
+          onClick={() => controls?.run({ paths: [key] })}
+        />
+        {test.name}
+        <span className="line">:{test.line}</span>
+        {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
+        <StatusBadge state={state} />
+      </span>
+      <ErrorMessage message={state?.message} />
+    </span>
   );
 
   return (
