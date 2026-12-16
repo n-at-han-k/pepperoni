@@ -5,7 +5,15 @@
     let
       pname = "pepperoni-desktop";
       version = "0.1.0";
-      src = ./.;
+      # Never include node_modules: it is untracked, so a git-based flake build
+      # would not see it anyway, and a path-based build would silently satisfy
+      # --cached-only from it instead of populating DENO_DIR.
+      src = lib.cleanSourceWith {
+        src = ./.;
+        filter = path: type:
+          lib.cleanSourceFilter path type
+          && builtins.baseNameOf path != "node_modules";
+      };
       deno = pkgs.deno;
 
       # Fixed-output hashes for the dependency caches. Regenerate with
