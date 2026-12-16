@@ -9,6 +9,7 @@ import {
 } from "./run_state.ts";
 import type { RunControls } from "./run_controls.ts";
 import type { RunStore } from "./run_store.ts";
+import type { TestStore } from "./test_store.ts";
 import type { StepView, TestView } from "./types.ts";
 
 const noopSubscribe = () => () => {};
@@ -20,6 +21,15 @@ function useRunState(store?: RunStore): RunState {
     store ? store.subscribe : noopSubscribe,
     store ? store.getSnapshot : emptyRunState,
     emptyRunState,
+  );
+}
+
+/** Subscribe to the live test list, falling back to the initial SSR data. */
+function useTests(initial: TestView[], store?: TestStore): TestView[] {
+  return useSyncExternalStore(
+    store ? store.subscribe : noopSubscribe,
+    store ? store.getSnapshot : () => initial,
+    () => initial,
   );
 }
 
@@ -196,16 +206,26 @@ function TestNode({
 
 /** All tests as a tree grouped by the feature file they come from. */
 export function TestList({
-  tests,
+  tests: initialTests,
+  testStore,
   store,
   controls,
 }: {
   tests: TestView[];
+  testStore?: TestStore;
   store?: RunStore;
   controls?: RunControls;
 }) {
   const run = useRunState(store);
-  if (tests.length === 0) return <p>No tests found.</p>;
+  const tests = useTests(initialTests, testStore);
+  if (tests.length === 0) {
+    return (
+      <>
+        <h1>Tests (0)</h1>
+        <p>No tests found.</p>
+      </>
+    );
+  }
   const running = run.status === "running";
 
   const byUri = new Map<string, TestView[]>();
@@ -217,6 +237,7 @@ export function TestList({
 
   return (
     <>
+      <h1>Tests ({tests.length})</h1>
       <RunToolbar run={run} controls={controls} />
       <Tree label={`Tests (${tests.length})`} open hover>
         {[...byUri].map(([uri, group]) => (

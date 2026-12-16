@@ -27,13 +27,24 @@ export class Runner {
   private constructor(
     readonly root: string,
     readonly language: Language,
-    readonly configuration: IRunConfiguration,
-  ) {}
+    configuration: IRunConfiguration,
+  ) {
+    this.configuration = configuration;
+  }
+
+  configuration: IRunConfiguration;
 
   static async open(language: Language, root: string): Promise<Runner> {
     const configFile = await language.findConfig(root);
     if (!configFile) throw new Error(`no cucumber config found in ${root}`);
     return new Runner(root, language, await language.loadConfiguration(root, configFile));
+  }
+
+  /** Reload the cucumber configuration after a config file change. */
+  async reload(): Promise<void> {
+    const configFile = await this.language.findConfig(this.root);
+    if (!configFile) throw new Error(`no cucumber config found in ${this.root}`);
+    this.configuration = await this.language.loadConfiguration(this.root, configFile);
   }
 
   /** The tests in the project, as gherkin/pickle/parseError envelopes. */

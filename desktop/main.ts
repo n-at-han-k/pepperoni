@@ -6,11 +6,12 @@
  */
 import { parseArgs } from "node:util";
 import path from "node:path";
+import { debounceTime, Subject } from "rxjs";
 import type { Envelope, FeatureChild, GherkinDocument, RuleChild, Step } from "@cucumber/messages";
 import { languages } from "./languages/index.ts";
 import { Runner, type Selection } from "./runner.ts";
 import type { TestView } from "./src/types.ts";
-import type { RunEvent } from "./src/run_state.ts";
+import { type ServerEvent, testKey } from "./src/run_state.ts";
 import { RunController } from "./src/run_server.ts";
 import { renderPage } from "./src/render.tsx";
 
@@ -33,6 +34,8 @@ if (!language) {
 
 const runner = await Runner.open(language, path.resolve(args.root ?? "."));
 const runController = new RunController(runner);
+const serverEvents$ = new Subject<ServerEvent>();
+runController.subscribe((event) => serverEvents$.next(event));
 
 // The hydration client is bundled ahead of time (`deno task bundle`) and
 // embedded in the desktop binary with `--include dist/client.js`.
@@ -88,9 +91,144 @@ async function listTests(): Promise<TestView[]> {
   });
 }
 
+let currentTests: TestView[] = await listTests();
+
+const IGNORED_SEGMENTS = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "patches",
+  "result",
+  ".direnv",
+]);
+
+const CONFIG_FILES = new Set([
+  "cucumber.js",
+  "cucumber.cjs",
+  "cucumber.mjs",
+  "cucumber.json",
+  "cucumber.yaml",
+  "cucumber.yml",
+  "go.mod",
+  "Gemfile",
+]);
+
+type ChangeKind = "feature" | "config" | "support";
+
+function classifyChange(filePath: string): ChangeKind | undefined {
+  const rel = path.relative(runner.root, path.resolve(filePath));
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return undefined;
+  const segments = rel.split(path.sep);
+  if (segments.some((segment) => IGNORED_SEGMENTS.has(segment))) return undefined;
+  const base = segments[segments.length - 1];
+  if (base.endsWith(".feature")) return "feature";
+  if (
+    CONFIG_FILES.has(base) ||
+    base.endsWith("_test.go")
+  ) return "config";
+  if (
+    /\.(js|cjs|mjs|ts|mts|cts|rb|go)$/.test(base) &&
+    (rel.includes("features/") || rel.includes("features\\"))
+  ) return "support";
+  return undefined;
+}
+
+let refreshChain = Promise.resolve();
+
+function scheduleRefresh(changedPaths: string[]): void {
+  refreshChain = refreshChain
+    .then(() => refreshProject(changedPaths))
+    .catch((error) => {
+      console.error(
+        `pepperoni: failed to refresh tests: ${error instanceof Error ? error.message : error}`,
+      );
+    });
+}
+
+async function refreshProject(changedPaths: string[]): Promise<void> {
+  const kinds = new Set<ChangeKind>();
+  for (const changed of changedPaths) {
+    const kind = classifyChange(changed);
+    if (kind) kinds.add(kind);
+  }
+  if (kinds.size === 0) return;
+
+  const configChanged = kinds.has("config");
+  if (configChanged) {
+    try {
+      await runner.reload();
+    } catch (error) {
+      console.error(
+        `pepperoni: failed to reload config: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
+
+  if (configChanged || kinds.has("feature")) {
+    const previous = new Map(currentTests.map((test) => [testKey(test), JSON.stringify(test)]));
+    const previousKeys = new Set(previous.keys());
+    let updated: TestView[];
+    try {
+      updated = await listTests();
+    } catch (error) {
+      console.error(
+        `pepperoni: failed to list tests: ${error instanceof Error ? error.message : error}`,
+      );
+      return;
+    }
+    const keys = updated.map(testKey);
+    const keySet = new Set(keys);
+    const clear: string[] = [];
+    for (const key of previousKeys) {
+      if (!keySet.has(key)) clear.push(key);
+    }
+    for (const test of updated) {
+      const key = testKey(test);
+      if (
+        configChanged || kinds.has("support") || previous.get(key) !== JSON.stringify(test)
+      ) {
+        clear.push(key);
+      }
+    }
+    currentTests = updated;
+    runController.syncTests(keys, clear);
+    serverEvents$.next({ type: "tests", tests: currentTests });
+  } else if (kinds.has("support")) {
+    // Step definition edits change behavior, not the feature tree; clear stale results.
+    const keys = currentTests.map(testKey);
+    runController.syncTests(keys, keys);
+  }
+}
+
+async function watchProject(): Promise<void> {
+  try {
+    const watcher = Deno.watchFs(runner.root, { recursive: true });
+    const pending = new Set<string>();
+    const changes$ = new Subject<void>();
+    changes$.pipe(debounceTime(200)).subscribe(() => {
+      const changed = [...pending];
+      pending.clear();
+      scheduleRefresh(changed);
+    });
+    for await (const event of watcher) {
+      for (const filePath of event.paths) {
+        if (!classifyChange(filePath)) continue;
+        pending.add(filePath);
+        changes$.next();
+      }
+    }
+  } catch (error) {
+    console.error(
+      `pepperoni: file watcher unavailable: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+
+void watchProject();
+
 const encoder = new TextEncoder();
 
-function sseEvent(event: RunEvent): Uint8Array {
+function sseEvent(event: ServerEvent): Uint8Array {
   return encoder.encode(`data: ${JSON.stringify(event)}\n\n`);
 }
 
@@ -116,14 +254,19 @@ function eventStream(request: Request): Response {
   const stream = new ReadableStream<Uint8Array>({
     start(c) {
       controller = c;
-      c.enqueue(sseEvent({ type: "snapshot", state: runController.state }));
-      unsubscribe = runController.subscribe((event) => {
+      c.enqueue(sseEvent({
+        type: "snapshot",
+        state: runController.state,
+        tests: currentTests,
+      }));
+      const subscription = serverEvents$.subscribe((event) => {
         try {
           c.enqueue(sseEvent(event));
         } catch {
           cleanup();
         }
       });
+      unsubscribe = () => subscription.unsubscribe();
       timer = setInterval(() => {
         try {
           c.enqueue(encoder.encode(": ping\n\n"));
@@ -208,14 +351,14 @@ Deno.serve(
       return new Response(null, { status: 204 });
     }
     if (url.pathname === "/api/tests") {
-      return Response.json(await listTests());
+      return Response.json(currentTests);
     }
     if (url.pathname === "/client.js") {
       return new Response(clientJs, {
         headers: { "content-type": "text/javascript; charset=utf-8" },
       });
     }
-    return new Response(renderPage(await listTests()), {
+    return new Response(renderPage(currentTests), {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   },

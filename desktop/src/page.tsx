@@ -6,7 +6,6 @@ import type { TestView } from "./types.ts";
 export function Page({ tests }: { tests: TestView[] }) {
   return (
     <Layout title="Pepperoni">
-      <h1>Tests ({tests.length})</h1>
       <div id="tree">
         <TestList tests={tests} />
       </div>

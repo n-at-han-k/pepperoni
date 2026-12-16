@@ -113,6 +113,11 @@ export class RunController {
     return runId;
   }
 
+  /** Drop/clear results for tests that changed or no longer exist. */
+  syncTests(keys: string[], clear: string[] = []): void {
+    this.#emit({ type: "syncTests", keys, clear });
+  }
+
   /** Request that the running test process be stopped. */
   stop(): boolean {
     if (!this.#active) return false;
