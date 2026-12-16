@@ -102,12 +102,14 @@ export function parseJson<T>(line: string): T | undefined {
 }
 
 async function* readLines(stream: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const decoder = new TextDecoder();
   let buffer = "";
-  for await (const chunk of stream.pipeThrough(new TextDecoderStream())) {
-    buffer += chunk;
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk, { stream: true });
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop()!;
     yield* lines;
   }
+  buffer += decoder.decode();
   if (buffer) yield buffer;
 }

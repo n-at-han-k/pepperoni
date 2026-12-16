@@ -22,7 +22,15 @@
     "@cucumber/cucumber/api": "npm:@cucumber/cucumber@13.3.0/api",
     "@cucumber/gherkin": "npm:@cucumber/gherkin@43.1.1",
     "@cucumber/messages": "npm:@cucumber/messages@35.0.0",
+    "@types/react": "npm:@types/react@^19",
+    "@types/react-dom": "npm:@types/react-dom@^19",
+    "react": "npm:react@^19",
+    "react-dom": "npm:react-dom@^19",
     "yaml": "npm:yaml@^2"
+  },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
   },
   "nodeModulesDir": "auto",
   "links": [

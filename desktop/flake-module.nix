@@ -88,6 +88,34 @@
         outputHash = "sha256-qbv4hMnx9K/3kl6UdIqWT9INRoONd60Eobcs5x9x0FE=";
       };
 
+      # JSR dependencies used only by the tests (jsr:@std/assert). They live in
+      # DENO_DIR/remote, which denoDeps prunes, so cache them separately. Keep
+      # only the content-addressed modules: npm comes from denoDeps, and
+      # metadata/caches are volatile and would make the hash drift.
+      denoTestDeps = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-test-deps-${version}";
+        inherit src;
+        nativeBuildInputs = [
+          deno
+          pkgs.cacert
+        ];
+        dontConfigure = true;
+        buildPhase = ''
+          export DENO_DIR=$out
+          ${linkCucumber}
+          deno cache tests/runner_test.ts
+        '';
+        installPhase = ''
+          find $out -maxdepth 1 -type f -delete
+          rm -rf $out/gen $out/npm $out/location_data
+          find $out/remote -name '*.metadata.json' -delete
+        '';
+        dontFixup = true;
+        outputHashMode = "recursive";
+        outputHashAlgo = "sha256";
+        outputHash = "sha256-CsxRSaSqhuE5uaH+3ELMeS25XriRcVejXLGJ2mZ+TNg=";
+      };
+
       pkg = pkgs.stdenv.mkDerivation {
         inherit pname version src;
         nativeBuildInputs = with pkgs; [
@@ -169,6 +197,49 @@
       apps.demo = {
         type = "app";
         program = "${demo}/bin/pepperoni-demo";
+      };
+
+      # Type-check the app offline, reusing the prefetched npm dependencies.
+      checks.desktop-typecheck = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-typecheck";
+        inherit src;
+        nativeBuildInputs = [ deno ];
+        dontConfigure = true;
+        buildPhase = ''
+          runHook preBuild
+          export HOME=$TMPDIR
+          export DENO_DIR=$TMPDIR/deno
+          cp -r ${denoDeps} $DENO_DIR
+          chmod -R u+w $DENO_DIR
+          ${linkCucumber}
+
+          deno check --cached-only --frozen main.ts
+          runHook postBuild
+        '';
+        installPhase = "touch $out";
+      };
+
+      # Run the test suite offline. Needs both the npm deps (denoDeps) and the
+      # JSR test deps (denoTestDeps) in DENO_DIR.
+      checks.desktop-test = pkgs.stdenvNoCC.mkDerivation {
+        name = "${pname}-test";
+        inherit src;
+        nativeBuildInputs = [ deno ];
+        dontConfigure = true;
+        buildPhase = ''
+          runHook preBuild
+          export HOME=$TMPDIR
+          export DENO_DIR=$TMPDIR/deno
+          cp -r ${denoDeps} $DENO_DIR
+          chmod -R u+w $DENO_DIR
+          cp -r ${denoTestDeps}/* $DENO_DIR/
+          chmod -R u+w $DENO_DIR
+          ${linkCucumber}
+
+          deno test --cached-only -A tests/
+          runHook postBuild
+        '';
+        installPhase = "touch $out";
       };
     };
 }
