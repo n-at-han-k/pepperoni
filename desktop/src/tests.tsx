@@ -252,15 +252,15 @@ function TestNode({
   const label = (
     <span className="node-label">
       <span className="node-line">
+        {test.name}
+        <span className="line">:{test.line}</span>
+        {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
+        <StatusBadge state={state} />
         <RunButton
           label={`Run ${test.name}`}
           disabled={running}
           onClick={() => controls?.run({ paths: [key] })}
         />
-        {test.name}
-        <span className="line">:{test.line}</span>
-        {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
-        <StatusBadge state={state} />
       </span>
       <ErrorMessage message={state?.message} />
     </span>
@@ -386,13 +386,13 @@ function FeatureNode({
       label={
         <span className="node-label">
           <span className="node-line">
+            {feature.name}
+            <span className="uri">{feature.uri}</span>
             <RunButton
               label={`Run ${feature.name}`}
               disabled={running}
               onClick={() => controls?.run({ paths: [feature.uri] })}
             />
-            {feature.name}
-            <span className="uri">{feature.uri}</span>
             <OpenButton
               label={`Open feature file ${feature.uri}`}
               onClick={() => controls?.openFile(feature.uri)}
@@ -455,13 +455,13 @@ function DirectoryNode({
       label={
         <span className="node-label">
           <span className="node-line">
+            {node.name}
+            <span className="uri">{node.path}</span>
             <RunButton
               label={`Run ${node.path}`}
               disabled={running}
               onClick={() => controls?.run({ paths: uris })}
             />
-            {node.name}
-            <span className="uri">{node.path}</span>
           </span>
         </span>
       }

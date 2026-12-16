@@ -93,7 +93,7 @@ const STYLES = `
   .run-button.primary { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-fg); }
   .run-button.primary:hover:not(:disabled) { filter: brightness(0.92); }
   .run-button.stop { color: var(--failed-fg); }
-  .run-button[aria-label^="Run"] { margin-right: 0.4rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
+  .run-button[aria-label^="Run"] { margin-left: 0.35rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .run-button.open-button { margin-left: 0.35rem; padding: 0 0.35rem; font-size: 0.75em; vertical-align: baseline; }
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
