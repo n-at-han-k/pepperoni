@@ -77,6 +77,12 @@ export const DEMO_CASES: readonly DemoCase[] = [
       paths: ["Features"],
       scenarios: 5,
       definitions: fileManagerDefinitions("Steps.cs", 8, 14),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        includes: ["not implemented"],
+      },
     },
   },
   {
@@ -126,6 +132,12 @@ export const DEMO_CASES: readonly DemoCase[] = [
         8,
         13,
       ),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        includes: ["TODO: implement me"],
+      },
     },
   },
   {
@@ -196,6 +208,12 @@ export const DEMO_CASES: readonly DemoCase[] = [
         8,
         13,
       ),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        includes: ["TODO: implement me"],
+      },
     },
   },
   {
@@ -219,6 +237,13 @@ export const DEMO_CASES: readonly DemoCase[] = [
       paths: ["features"],
       scenarios: 5,
       definitions: fileManagerDefinitions("src/Steps.php", 10, 18),
+      run: {
+        setup: [["composer", "install", "--no-interaction", "--quiet"]],
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        includes: ["TODO: write pending definition"],
+      },
     },
   },
   {
@@ -235,6 +260,11 @@ export const DEMO_CASES: readonly DemoCase[] = [
       paths: ["features"],
       scenarios: 5,
       definitions: fileManagerDefinitions("features/steps/steps.py", 5, 10),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+      },
     },
   },
   {
@@ -274,6 +304,12 @@ export const DEMO_CASES: readonly DemoCase[] = [
       paths: ["features"],
       scenarios: 5,
       definitions: fileManagerDefinitions("src/main.rs", 6, 11),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        includes: ["not implemented: pending step"],
+      },
     },
   },
   {
@@ -291,6 +327,12 @@ export const DEMO_CASES: readonly DemoCase[] = [
         7,
         11,
       ),
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        includes: ["TODO: implement me"],
+      },
     },
   },
   {

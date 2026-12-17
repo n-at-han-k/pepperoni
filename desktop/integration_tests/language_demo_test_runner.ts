@@ -16,7 +16,7 @@ import {
   DEMO_CASES,
   type AdapterRuntimeExpectation,
   type DemoCase,
-} from "./demo_cases.ts";
+} from "./language_demo_expectations.ts";
 
 const DESKTOP_ROOT = path.resolve(import.meta.dirname!, "..");
 const ANSI_ESCAPE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
@@ -46,8 +46,8 @@ interface Result {
 
 function usage(): string {
   return `Usage:
-  deno run -A scripts/test_demos.ts [options] [language...]
-  deno run -A scripts/test_demos.ts --runner [options] [language...]
+  deno run -A integration_tests/language_demo_test_runner.ts [options] [language...]
+  deno run -A integration_tests/language_demo_test_runner.ts --runner [options] [language...]
 
 Modes:
   --native             run each demo/<language>/flake.nix app (default)
@@ -75,6 +75,7 @@ function parseOptions(args: string[]): Options {
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    if (arg === "--") continue;
     if (arg === "-h" || arg === "--help") {
       console.log(usage());
       Deno.exit(0);
@@ -500,7 +501,7 @@ function report(results: Result[], verbose: boolean, showResults: boolean): void
   const skipped = results.filter((result) => result.skipped).length;
   const passed = results.length - failed - skipped;
   const summary = [`${passed} passed`, `${failed} failed`];
-  if (showResults) summary.push(`${skipped} skipped (runtime TODO)`);
+  if (showResults && skipped > 0) summary.push(`${skipped} skipped (runtime TODO)`);
   console.log(`\nSummary: ${summary.join(", ")}`);
 }
 

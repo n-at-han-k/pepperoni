@@ -3,7 +3,7 @@ import path from "node:path";
 import { languages } from "../languages/index.ts";
 import { Runner } from "../runner.ts";
 import { StepIndex } from "../src/step_index.ts";
-import { DEMO_CASES } from "../scripts/demo_cases.ts";
+import { DEMO_CASES } from "./language_demo_expectations.ts";
 import { buildForest, sortedEntries, type DirectoryNodeData } from "../src/tests.tsx";
 import type { TestView } from "../src/types.ts";
 
@@ -17,7 +17,7 @@ function flattenedFeatureOrder(node: DirectoryNodeData): string[] {
   );
 }
 
-Deno.test("demo/javascript: directories and feature files sort together", () => {
+Deno.test("test tree order (javascript): directories and feature files sort together", () => {
   const feature = (uri: string, name: string, line: number, scenario: string): TestView => ({
     feature: name,
     uri,
@@ -52,7 +52,7 @@ for (const demo of DEMO_CASES) {
   const adapter = demo.adapter;
   if (!adapter) continue;
 
-  Deno.test(`demo/${demo.language}: adapter lists scenarios and resolves definitions`, async () => {
+  Deno.test(`${demo.language} adapter: finds ${adapter.config}, lists ${adapter.scenarios} scenarios, and resolves step definitions`, async () => {
     const root = path.join(desktopRoot, "demo", demo.language);
     const language = languages[demo.language];
     assert(language, `adapter ${demo.language} should be registered`);
