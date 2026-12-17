@@ -43,7 +43,10 @@ function isLocalOrigin(origin: string): boolean {
 }
 
 function summarizeState(state: RunState) {
-  const statuses = Object.values(state.tests).map((test) => test.status);
+  const entries = state.runKeys?.length
+    ? state.runKeys.map((key) => state.tests[key]).filter(Boolean)
+    : Object.values(state.tests);
+  const statuses = entries.map((test) => test.status);
   const count = (status: TestStatus) => statuses.filter((value) => value === status).length;
   return {
     status: state.status,

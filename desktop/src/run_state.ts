@@ -31,7 +31,10 @@ export interface RunState {
   runId?: string;
   durationMs?: number;
   message?: string;
+  /** Latest result per test, across runs; cleared only when a test changes. */
   tests: Record<string, TestState>;
+  /** Keys belonging to the current/last run, for run-scoped summaries. */
+  runKeys?: string[];
 }
 
 /** The subset of a run request sent from the UI. */
@@ -105,12 +108,13 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
     }
 
     case "runStarted":
-      return { status: "running", runId: event.runId, tests: {} };
+      return { ...state, status: "running", runId: event.runId, runKeys: [], durationMs: undefined, message: undefined };
 
     case "testStarted":
       return {
         ...state,
         status: "running",
+        runKeys: state.runKeys?.includes(event.key) ? state.runKeys : [...(state.runKeys ?? []), event.key],
         tests: {
           ...state.tests,
           [event.key]: {
