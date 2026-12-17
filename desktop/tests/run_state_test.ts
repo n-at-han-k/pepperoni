@@ -38,6 +38,27 @@ Deno.test("run state: reducer applies live events", () => {
   assertEquals(state.status, "failed");
 });
 
+Deno.test("run state: starting a new run keeps previous test results", () => {
+  const keyA = testKey({ uri: "features/a.feature", line: 2 });
+  const keyB = testKey({ uri: "features/b.feature", line: 2 });
+  const keyC = testKey({ uri: "features/c.feature", line: 2 });
+
+  let state = applyRunEvent(EMPTY_RUN_STATE, { type: "runStarted", runId: "run-1" });
+  state = applyRunEvent(state, { type: "testFinished", key: keyA, status: "passed", durationMs: 3 });
+  state = applyRunEvent(state, { type: "testFinished", key: keyB, status: "failed", durationMs: 5 });
+  state = applyRunEvent(state, { type: "runFinished", status: "failed" });
+
+  // A new (e.g. single-test) run must not wipe other tests' results.
+  state = applyRunEvent(state, { type: "runStarted", runId: "run-2" });
+  assertEquals(state.tests[keyA], { status: "passed", durationMs: 3, message: undefined, steps: {} });
+  assertEquals(state.tests[keyB], { status: "failed", durationMs: 5, message: undefined, steps: {} });
+
+  state = applyRunEvent(state, { type: "testStarted", key: keyC });
+  assertEquals(state.tests[keyC].status, "running");
+  assertEquals(state.tests[keyA].status, "passed");
+  assertEquals(state.tests[keyB].status, "failed");
+});
+
 Deno.test("run store: RxJS pipeline notifies subscribers", () => {
   const store = createRunStore();
   let notifications = 0;
