@@ -175,13 +175,11 @@ export class ProjectApp {
     column?: number,
   ): Promise<OpenFileResult> {
     const absolute = path.resolve(this.runner.root, relativePath);
-    const relative = path.relative(this.runner.root, absolute);
-    if (
-      !relative ||
-      relative === ".." ||
-      relative.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relative)
-    ) {
+    const inside = this.#configDirs().some((dir) => {
+      const relative = path.relative(dir, absolute);
+      return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+    });
+    if (!inside) {
       return { ok: false, status: 400, error: "path is outside the project root" };
     }
     let stat: Deno.FileInfo;
@@ -350,22 +348,27 @@ export class ProjectApp {
     }
   }
 
+  /** The root plus every directory the config's paths/require point at;
+   *  features and step/support files may live outside the root. */
+  #configDirs(): string[] {
+    const dirs = [this.runner.root];
+    for (const pattern of [
+      ...(this.runner.configuration.sources.paths ?? []),
+      ...(this.runner.configuration.support.requirePaths ?? []),
+      ...(this.runner.configuration.support.importPaths ?? []),
+    ]) {
+      dirs.push(path.resolve(this.runner.root, path.dirname(pattern.split("*")[0])));
+    }
+    return dirs;
+  }
+
   #startWatching(): void {
     void this.#watchProject();
   }
 
   async #watchProject(): Promise<void> {
     try {
-      // Watch the root plus every directory the config's paths/require point
-      // at (features and step/support files may live outside the root).
-      const dirs = new Set([this.runner.root]);
-      for (const pattern of [
-        ...(this.runner.configuration.sources.paths ?? []),
-        ...(this.runner.configuration.support.requirePaths ?? []),
-        ...(this.runner.configuration.support.importPaths ?? []),
-      ]) {
-        dirs.add(path.resolve(this.runner.root, path.dirname(pattern.split("*")[0])));
-      }
+      const dirs = new Set(this.#configDirs());
       const pending = new Set<string>();
       const changes$ = new Subject<void>();
       changes$.pipe(debounceTime(200)).subscribe(() => {
