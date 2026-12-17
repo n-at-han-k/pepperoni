@@ -4,8 +4,8 @@
  *
  * Native mode (default) executes each project's own flake app and checks the
  * expected runner outcome. Runner mode exercises Pepperoni's language adapter
- * (config discovery, scenario listing, step-definition locations, and runtime
- * translation when implemented) against those same projects.
+ * (config discovery, scenario listing, and runtime translation) against every
+ * demo project; an unimplemented runtime fails the check.
  */
 import type { Envelope } from "@cucumber/messages";
 import path from "node:path";
@@ -30,14 +30,12 @@ interface Options {
   jobs: number;
   timeoutSeconds: number;
   verbose: boolean;
-  requireRuntime: boolean;
   list: boolean;
 }
 
 interface Result {
   language: string;
   ok: boolean;
-  skipped: boolean;
   durationMs: number;
   summary: string;
   failures: string[];
@@ -57,7 +55,6 @@ Options:
   -l, --language NAME  select language (repeatable or comma-separated)
   -j, --jobs N         parallel native runs (default 4)
       --timeout SEC    per-command timeout in seconds (default 900)
-      --require-runtime  fail adapter checks whose runtime is still a TODO stub
       --verbose        print captured output for passing checks
       --list           list demo cases and exit
   -h, --help           show this help`;
@@ -70,7 +67,6 @@ function parseOptions(args: string[]): Options {
     jobs: 4,
     timeoutSeconds: 900,
     verbose: false,
-    requireRuntime: false,
     list: false,
   };
   for (let i = 0; i < args.length; i++) {
@@ -85,8 +81,6 @@ function parseOptions(args: string[]): Options {
       options.mode = "runner";
     } else if (arg === "--verbose") {
       options.verbose = true;
-    } else if (arg === "--require-runtime") {
-      options.requireRuntime = true;
     } else if (arg === "--list") {
       options.list = true;
     } else if (arg === "-j" || arg === "--jobs") {
@@ -118,21 +112,16 @@ function parseOptions(args: string[]): Options {
 }
 
 function selectCases(options: Options): DemoCase[] {
-  const cases = options.mode === "runner"
-    ? DEMO_CASES.filter((demo) => demo.adapter)
-    : DEMO_CASES;
-  if (options.languages.length === 0) return [...cases];
+  if (options.languages.length === 0) return [...DEMO_CASES];
 
-  const available = new Map(cases.map((demo) => [demo.language, demo]));
+  const available = new Map(DEMO_CASES.map((demo) => [demo.language, demo]));
   const selected: DemoCase[] = [];
   for (const name of options.languages) {
     const demo = available.get(name);
     if (!demo) {
-      const inOtherMode = DEMO_CASES.some((candidate) => candidate.language === name);
-      const reason = inOtherMode && options.mode === "runner"
-        ? `${name} has no Pepperoni language adapter`
-        : `unknown demo language: ${name}`;
-      throw new Error(`${reason}\navailable in ${options.mode} mode: ${[...available.keys()].join(", ")}`);
+      throw new Error(
+        `unknown demo language: ${name}\navailable: ${[...available.keys()].join(", ")}`,
+      );
     }
     if (!selected.includes(demo)) selected.push(demo);
   }
@@ -207,7 +196,6 @@ async function runNative(testCase: DemoCase, timeoutSeconds: number): Promise<Re
   return {
     language: testCase.language,
     ok: failures.length === 0,
-    skipped: false,
     durationMs: Date.now() - started,
     summary: `native exit ${output.code}`,
     failures,
@@ -372,17 +360,13 @@ async function runAdapterRuntime(
   }
 }
 
-async function runAdapterCheck(
-  testCase: DemoCase,
-  requireRuntime: boolean,
-): Promise<Result> {
-  const expected = testCase.adapter!;
+async function runAdapterCheck(testCase: DemoCase): Promise<Result> {
+  const expected = testCase.adapter;
   const started = Date.now();
   const root = path.resolve(DESKTOP_ROOT, "demo", testCase.language);
   const failures: string[] = [];
   const notes: string[] = [];
   let output = "";
-  let runtimeSkipped = false;
 
   try {
     const language = languages[testCase.language];
@@ -413,55 +397,51 @@ async function runAdapterCheck(
     }
     notes.push(`${pickles.length} scenarios`);
 
-    const index = await StepIndex.open(root, testCase.language);
-    const seen = new Set<string>();
-    for (const pickle of pickles) {
-      for (const step of pickle.steps) {
-        const definition = expected.definitions[step.text];
-        if (!definition) {
-          failures.push(`no expected definition for step ${JSON.stringify(step.text)}`);
-          continue;
+    const expectedDefinitions = Object.keys(expected.definitions);
+    if (expectedDefinitions.length > 0) {
+      const index = await StepIndex.open(root, testCase.language);
+      const seen = new Set<string>();
+      for (const pickle of pickles) {
+        for (const step of pickle.steps) {
+          const definition = expected.definitions[step.text];
+          if (!definition) {
+            failures.push(`no expected definition for step ${JSON.stringify(step.text)}`);
+            continue;
+          }
+          const actual = index.find(step.text);
+          if (!actual) {
+            failures.push(`step ${JSON.stringify(step.text)} did not resolve a definition`);
+            continue;
+          }
+          if (actual.uri !== definition.uri || actual.line !== definition.line) {
+            failures.push(
+              `definition for ${JSON.stringify(step.text)}: expected ${definition.uri}:${definition.line}, got ${actual.uri}:${actual.line}`,
+            );
+          }
+          seen.add(step.text);
         }
-        const actual = index.find(step.text);
-        if (!actual) {
-          failures.push(`step ${JSON.stringify(step.text)} did not resolve a definition`);
-          continue;
-        }
-        if (actual.uri !== definition.uri || actual.line !== definition.line) {
-          failures.push(
-            `definition for ${JSON.stringify(step.text)}: expected ${definition.uri}:${definition.line}, got ${actual.uri}:${actual.line}`,
-          );
-        }
-        seen.add(step.text);
       }
-    }
-    for (const text of Object.keys(expected.definitions)) {
-      if (!seen.has(text)) {
-        failures.push(`expected step ${JSON.stringify(text)} was not present in the listed tests`);
+      for (const text of expectedDefinitions) {
+        if (!seen.has(text)) {
+          failures.push(`expected step ${JSON.stringify(text)} was not present in the listed tests`);
+        }
       }
+      notes.push(`${seen.size} definitions`);
+    } else {
+      notes.push("definitions unsupported by language-service");
     }
-    notes.push(`${seen.size} definitions`);
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
   }
 
-  if (expected.run) {
-    const runtime = await runAdapterRuntime(testCase, expected.run);
-    failures.push(...runtime.failures);
-    notes.push(`runtime: ${runtime.summary}`);
-    output = runtime.output;
-  } else if (requireRuntime) {
-    failures.push("runtime is still a TODO stub");
-    notes.push("runtime: TODO");
-  } else {
-    runtimeSkipped = true;
-    notes.push("runtime: TODO (skipped)");
-  }
+  const runtime = await runAdapterRuntime(testCase, expected.run);
+  failures.push(...runtime.failures);
+  notes.push(`runtime: ${runtime.summary}`);
+  output = runtime.output;
 
   return {
     language: testCase.language,
     ok: failures.length === 0,
-    skipped: runtimeSkipped && failures.length === 0,
     durationMs: Date.now() - started,
     summary: notes.join(", "),
     failures,
@@ -472,7 +452,7 @@ async function runAdapterCheck(
 function report(results: Result[], verbose: boolean, showResults: boolean): void {
   if (showResults) {
     for (const result of results) {
-      const mark = result.skipped ? "ok*" : result.ok ? "ok " : "FAIL";
+      const mark = result.ok ? "ok " : "FAIL";
       console.log(
         `${mark} ${result.language.padEnd(12)} ${result.summary} (${formatDuration(result.durationMs)})`,
       );
@@ -498,11 +478,8 @@ function report(results: Result[], verbose: boolean, showResults: boolean): void
     }
   }
   const failed = failures.length;
-  const skipped = results.filter((result) => result.skipped).length;
-  const passed = results.length - failed - skipped;
-  const summary = [`${passed} passed`, `${failed} failed`];
-  if (showResults && skipped > 0) summary.push(`${skipped} skipped (runtime TODO)`);
-  console.log(`\nSummary: ${summary.join(", ")}`);
+  const passed = results.length - failed;
+  console.log(`\nSummary: ${passed} passed, ${failed} failed`);
 }
 
 async function runNativeAll(cases: DemoCase[], options: Options): Promise<Result[]> {
@@ -541,10 +518,7 @@ async function main(): Promise<void> {
 
   if (options.list) {
     for (const demo of DEMO_CASES) {
-      const adapter = demo.adapter
-        ? `adapter${demo.adapter.run ? " + runtime" : " (runtime TODO)"}`
-        : "native only";
-      console.log(`${demo.language.padEnd(12)} ${adapter}`);
+      console.log(`${demo.language.padEnd(12)} adapter + runtime`);
     }
     return;
   }
@@ -569,7 +543,7 @@ async function main(): Promise<void> {
     // Sequential because each runtime check temporarily swaps PATH to the
     // demo's devShell environment for the in-process Runner.
     for (const testCase of cases) {
-      results.push(await runAdapterCheck(testCase, options.requireRuntime));
+      results.push(await runAdapterCheck(testCase));
     }
   }
 

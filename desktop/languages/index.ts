@@ -1,9 +1,14 @@
 import type { Language } from "./types.ts";
+import { c } from "./c.ts";
+import { cpp } from "./cpp.ts";
 import { csharp } from "./csharp.ts";
+import { dart } from "./dart.ts";
+import { elixir } from "./elixir.ts";
 import { go } from "./go.ts";
 import { java } from "./java.ts";
 import { javascript } from "./javascript.ts";
 import { kotlin } from "./kotlin.ts";
+import { perl } from "./perl.ts";
 import { php } from "./php.ts";
 import { python } from "./python.ts";
 import { ruby } from "./ruby.ts";
@@ -25,4 +30,9 @@ export const languages: Record<string, Language> = {
   php,
   python,
   rust,
+  c,
+  cpp,
+  dart,
+  elixir,
+  perl,
 };

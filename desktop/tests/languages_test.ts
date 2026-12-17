@@ -189,15 +189,20 @@ Deno.test("go: runtime matches godog file:line:line event locations to selected 
   assertEquals(result.success, true);
 });
 
-Deno.test("languages: registry exposes 11 adapters", () => {
+Deno.test("languages: registry exposes 16 adapters", () => {
   assertEquals(
     Object.keys(languages).sort(),
     [
+      "c",
+      "cpp",
       "csharp",
+      "dart",
+      "elixir",
       "go",
       "java",
       "javascript",
       "kotlin",
+      "perl",
       "php",
       "python",
       "ruby",
@@ -210,6 +215,11 @@ Deno.test("languages: registry exposes 11 adapters", () => {
 
 Deno.test("scaffold adapters: discover config and feature directories", async () => {
   const fixtures = [
+    ["c", "Makefile"],
+    ["cpp", "CMakeLists.txt"],
+    ["dart", "pubspec.yaml"],
+    ["elixir", "mix.exs"],
+    ["perl", "cpanfile"],
     ["java", "pom.xml"],
     ["scala", "build.sbt"],
     ["kotlin", "build.gradle.kts"],

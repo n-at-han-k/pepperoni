@@ -50,9 +50,9 @@ Deno.test("test tree order (javascript): directories and feature files sort toge
 
 for (const demo of DEMO_CASES) {
   const adapter = demo.adapter;
-  if (!adapter) continue;
+  const checksDefinitions = Object.keys(adapter.definitions).length > 0;
 
-  Deno.test(`${demo.language} adapter: finds ${adapter.config}, lists ${adapter.scenarios} scenarios, and resolves step definitions`, async () => {
+  Deno.test(`${demo.language} adapter: finds ${adapter.config}, lists ${adapter.scenarios} scenarios${checksDefinitions ? ", and resolves step definitions" : ""}`, async () => {
     const root = path.join(desktopRoot, "demo", demo.language);
     const language = languages[demo.language];
     assert(language, `adapter ${demo.language} should be registered`);
@@ -80,21 +80,23 @@ for (const demo of DEMO_CASES) {
       `${demo.language} should list ${adapter.scenarios} scenarios`,
     );
 
-    const index = await StepIndex.open(root, demo.language);
-    const seen = new Set<string>();
-    for (const pickle of pickles) {
-      for (const step of pickle.steps) {
-        const expected = adapter.definitions[step.text];
-        assert(expected, `${demo.language}: expected a definition for ${JSON.stringify(step.text)}`);
-        const actual = index.find(step.text);
-        assert(actual, `${demo.language}: ${JSON.stringify(step.text)} should resolve to a definition`);
-        assertEquals(actual!.uri, expected.uri, `${demo.language}: definition uri for ${JSON.stringify(step.text)}`);
-        assertEquals(actual!.line, expected.line, `${demo.language}: definition line for ${JSON.stringify(step.text)}`);
-        seen.add(step.text);
+    if (checksDefinitions) {
+      const index = await StepIndex.open(root, demo.language);
+      const seen = new Set<string>();
+      for (const pickle of pickles) {
+        for (const step of pickle.steps) {
+          const expected = adapter.definitions[step.text];
+          assert(expected, `${demo.language}: expected a definition for ${JSON.stringify(step.text)}`);
+          const actual = index.find(step.text);
+          assert(actual, `${demo.language}: ${JSON.stringify(step.text)} should resolve to a definition`);
+          assertEquals(actual!.uri, expected.uri, `${demo.language}: definition uri for ${JSON.stringify(step.text)}`);
+          assertEquals(actual!.line, expected.line, `${demo.language}: definition line for ${JSON.stringify(step.text)}`);
+          seen.add(step.text);
+        }
       }
-    }
-    for (const text of Object.keys(adapter.definitions)) {
-      assert(seen.has(text), `${demo.language}: expected step ${JSON.stringify(text)} in the feature files`);
+      for (const text of Object.keys(adapter.definitions)) {
+        assert(seen.has(text), `${demo.language}: expected step ${JSON.stringify(text)} in the feature files`);
+      }
     }
   });
 }

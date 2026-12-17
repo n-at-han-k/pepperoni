@@ -4,8 +4,9 @@
  * `native` describes what each project's own flake app should report when run
  * with `nix run ./demo/<language>`.
  *
- * `adapter` describes what Pepperoni's language adapter should discover and,
- * once implemented, what its runtime should translate from the project.
+ * `adapter` describes what Pepperoni's language adapter must discover and
+ * translate from the project. Every demo language requires an adapter and a
+ * runtime expectation so unimplemented adapters fail the tests.
  */
 export interface NativeExpectation {
   exit: "zero" | "nonzero";
@@ -32,14 +33,13 @@ export interface AdapterExpectation {
   paths: readonly string[];
   scenarios: number;
   definitions: Readonly<Record<string, DefinitionExpectation>>;
-  /** Omitted while the runtime is still a TODO stub. */
-  run?: AdapterRuntimeExpectation;
+  run: AdapterRuntimeExpectation;
 }
 
 export interface DemoCase {
   language: string;
   native: NativeExpectation;
-  adapter?: AdapterExpectation;
+  adapter: AdapterExpectation;
 }
 
 const fileManagerDefinitions = (
@@ -58,12 +58,34 @@ export const DEMO_CASES: readonly DemoCase[] = [
       exit: "zero",
       includes: ["5 scenarios, 10 steps passed"],
     },
+    adapter: {
+      config: "Makefile",
+      paths: ["features"],
+      scenarios: 5,
+      definitions: {},
+      run: {
+        success: true,
+        cases: 5,
+        stepStatuses: { PASSED: 10 },
+      },
+    },
   },
   {
     language: "cpp",
     native: {
       exit: "zero",
       includes: ["5 scenarios, 10 steps passed"],
+    },
+    adapter: {
+      config: "CMakeLists.txt",
+      paths: ["features"],
+      scenarios: 5,
+      definitions: {},
+      run: {
+        success: true,
+        cases: 5,
+        stepStatuses: { PASSED: 10 },
+      },
     },
   },
   {
@@ -91,12 +113,36 @@ export const DEMO_CASES: readonly DemoCase[] = [
       exit: "nonzero",
       includes: ["5 scenarios (5 failed)", "UnimplementedError"],
     },
+    adapter: {
+      config: "pubspec.yaml",
+      paths: ["features"],
+      scenarios: 5,
+      definitions: {},
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        includes: ["UnimplementedError"],
+      },
+    },
   },
   {
     language: "elixir",
     native: {
       exit: "nonzero",
       includes: ["5 scenario failed for File manager", "not implemented"],
+    },
+    adapter: {
+      config: "mix.exs",
+      paths: ["features"],
+      scenarios: 5,
+      definitions: {},
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        includes: ["not implemented"],
+      },
     },
   },
   {
@@ -224,6 +270,18 @@ export const DEMO_CASES: readonly DemoCase[] = [
         "Failed test 'Step ran to completion'",
         "not implemented",
       ],
+    },
+    adapter: {
+      config: "cpanfile",
+      paths: ["features"],
+      scenarios: 5,
+      definitions: {},
+      run: {
+        success: false,
+        cases: 5,
+        stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        includes: ["not implemented"],
+      },
     },
   },
   {

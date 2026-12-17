@@ -17,13 +17,13 @@ deno task test-demos
 deno task test-demos -- --language java --language kotlin
 ```
 
-Check Pepperoni's language adapters against the same fixtures (config
-discovery, scenario listing, step-definition resolution, and runtime output
-translation where implemented):
+Check Pepperoni's language adapters against all 16 demo projects (config
+discovery, scenario listing, and runtime output translation). Every demo
+language requires a registered adapter and runtime expectation, so runtime
+stubs fail this check:
 
 ```sh
 deno task test-runners
-deno task test-runners -- --require-runtime
 ```
 
 The offline fixture and runtime-translation checks live separately in
@@ -34,6 +34,7 @@ flakes or toolchains:
 deno test -A integration_tests/
 ```
 
-Expectations for both harnesses are declared in `integration_tests/language_demo_expectations.ts`.
-All 11 adapter runtimes are exercised by `test-runners`; `--require-runtime`
-fails if an adapter runtime is ever left as a TODO stub.
+Expectations for both harnesses are declared in
+`integration_tests/language_demo_expectations.ts`. All 16 demo languages are
+required to have registered adapters and passing runtime tests; an adapter left
+as a TODO stub fails `test-runners` and the integration tests.

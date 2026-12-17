@@ -559,3 +559,146 @@ Deno.test("rust runtime: translates cucumber-rs step panics into FAILED and SKIP
     },
   );
 });
+
+Deno.test("c runtime: translates passing C test output into PASSED Messages", async () => {
+  await withFixture(
+    "c",
+    async (_root, binDir) => {
+      await writeExecutable(
+        path.join(binDir, "make"),
+        "echo '5 scenarios, 10 steps passed'\nexit 0",
+      );
+    },
+    {
+      success: true,
+      cases: 5,
+      statuses: { PASSED: 10 },
+    },
+  );
+});
+
+Deno.test("cpp runtime: translates passing C++ test output into PASSED Messages", async () => {
+  await withFixture(
+    "cpp",
+    async (root, binDir) => {
+      await writeExecutable(path.join(binDir, "cmake"), "exit 0");
+      await writeExecutable(
+        path.join(root, "build", "runner"),
+        "echo '5 scenarios, 10 steps passed'\nexit 0",
+      );
+    },
+    {
+      success: true,
+      cases: 5,
+      statuses: { PASSED: 10 },
+    },
+  );
+});
+
+Deno.test("dart runtime: translates UnimplementedError step failures into FAILED and SKIPPED Messages", async () => {
+  await withFixture(
+    "dart",
+    async (root, binDir) => {
+      const pickles = await listPickles(root, "dart");
+      const output = [];
+      for (const { pickle, lines } of pickles) {
+        output.push(
+          `FAILED: Scenario ${pickle.name} # ${pickle.uri}:${pickle.location?.line ?? 0}`,
+          `   × When ${pickle.steps[0]?.text ?? ""} # ${pickle.uri}:${lines[0]} took 1ms`,
+          "      Exception: UnimplementedError",
+        );
+      }
+      output.push(
+        "5 scenarios (5 failed)",
+        "10 steps (5 skipped, 5 failed)",
+        "Instance of 'GherkinTestRunFailedException'",
+      );
+      await Deno.writeTextFile(
+        path.join(root, "dart-output.txt"),
+        output.join("\n") + "\n",
+      );
+      await writeExecutable(
+        path.join(binDir, "dart"),
+        `if [ "$1" = "pub" ]; then exit 0; fi
+cat dart-output.txt
+exit 255`,
+      );
+    },
+    {
+      success: false,
+      cases: 5,
+      statuses: { FAILED: 5, SKIPPED: 5 },
+      includes: ["UnimplementedError"],
+    },
+  );
+});
+
+Deno.test("elixir runtime: translates WhiteBread step failures into FAILED and SKIPPED Messages", async () => {
+  await withFixture(
+    "elixir",
+    async (root, binDir) => {
+      const pickles = await listPickles(root, "elixir");
+      const output = [];
+      for (const { pickle } of pickles) {
+        output.push(`${pickle.name} ---> failed`);
+      }
+      output.push("5 scenario failed for File manager");
+      for (const { pickle } of pickles) {
+        output.push(
+          `  - ${pickle.name} --> execution failure: I ...:`,
+          "Exception: not implemented:",
+        );
+      }
+      await Deno.writeTextFile(
+        path.join(root, "elixir-output.txt"),
+        output.join("\n") + "\n",
+      );
+      await writeExecutable(
+        path.join(binDir, "mix"),
+        `if [ "$1" = "deps.get" ]; then exit 0; fi
+cat elixir-output.txt
+exit 1`,
+      );
+    },
+    {
+      success: false,
+      cases: 5,
+      statuses: { FAILED: 5, SKIPPED: 5 },
+      includes: ["not implemented"],
+    },
+  );
+});
+
+Deno.test("perl runtime: translates pherkin step failures into FAILED and SKIPPED Messages", async () => {
+  await withFixture(
+    "perl",
+    async (root, binDir) => {
+      const pickles = await listPickles(root, "perl");
+      const output = ["Feature: File manager"];
+      for (const { pickle, lines } of pickles) {
+        output.push(
+          `Scenario: ${pickle.name}`,
+          "  When I ...",
+          `      step defined at ${pickle.uri} line ${lines[0]}.`,
+          "          not ok - Step ran to completion",
+          "          # Exception:",
+          "          # not implemented",
+        );
+      }
+      await Deno.writeTextFile(
+        path.join(root, "perl-output.txt"),
+        output.join("\n") + "\n",
+      );
+      await writeExecutable(
+        path.join(binDir, "pherkin"),
+        "cat perl-output.txt\nexit 2",
+      );
+    },
+    {
+      success: false,
+      cases: 5,
+      statuses: { FAILED: 5, SKIPPED: 5 },
+      includes: ["not implemented"],
+    },
+  );
+});
