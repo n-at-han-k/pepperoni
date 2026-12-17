@@ -199,6 +199,14 @@
           chmod -R u+w $DENO_DIR
           ${linkCucumber}
 
+          wasm_anchor=$(find ${denoDeps} -path '*@cucumber*language-service*' -name 'web-tree-sitter.wasm' | head -n1)
+          if [ -z "$wasm_anchor" ]; then
+            echo "language-service wasm files not found in denoDeps" >&2
+            exit 1
+          fi
+          mkdir -p ./wasm
+          cp -r "$(dirname "$wasm_anchor")/." ./wasm/
+
           mkdir -p $TMPDIR/denort
           unzip -q ${libdenortZip} -d $TMPDIR/denort
           export DENORT_DESKTOP_BIN=$(echo $TMPDIR/denort/libdenort*)
@@ -217,6 +225,7 @@
           runHook preInstall
           mkdir -p $out/lib $out/share/applications
           cp -r ./${pname} $out/lib/${pname}
+          cp -r ./wasm $out/lib/${pname}/wasm
           mv $out/lib/${pname}/*.desktop $out/share/applications/
           runHook postInstall
         '';
@@ -226,6 +235,7 @@
           makeWrapper $out/lib/${pname}/${pname} $out/bin/${pname} \
             "''${gappsWrapperArgs[@]}" \
             --prefix PATH : ${lib.makeBinPath [ pkgs.nodejs_22 ]} \
+            --set PEPPERONI_WASM_DIR $out/lib/${pname}/wasm \
             --set LAUFEY_RUNTIME_PATH $out/lib/${pname}/${pname}.so
         '';
         meta.mainProgram = pname;

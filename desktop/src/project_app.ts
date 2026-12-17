@@ -3,16 +3,12 @@ import type { Envelope, FeatureChild, GherkinDocument, RuleChild, Step } from "@
 import path from "node:path";
 import type { Language } from "../languages/index.ts";
 import { astLines } from "../languages/support/pickles.ts";
-import {
-  stepDefinitionQueryKey,
-  type LanguageDefinitionFiles,
-  type StepDefinitionQuery,
-} from "../languages/types.ts";
 import { Runner, type Selection } from "../runner.ts";
 import type { TestView } from "./types.ts";
 import { type ServerEvent, type RunState, testKey } from "./run_state.ts";
 import { RunController } from "./run_server.ts";
 import { openInEditor } from "./open_editor.ts";
+import { StepIndex } from "./step_index.ts";
 
 const IGNORED_SEGMENTS = new Set([
   "node_modules",
@@ -77,6 +73,7 @@ export class ProjectApp {
 
   #refreshChain: Promise<void> = Promise.resolve();
   #watcher?: Deno.FsWatcher;
+  #stepIndex?: StepIndex;
 
   private constructor(runner: Runner, languageName: string, selection: Selection) {
     this.runner = runner;
@@ -97,6 +94,7 @@ export class ProjectApp {
   ): Promise<ProjectApp> {
     const runner = await Runner.open(language, root);
     const app = new ProjectApp(runner, languageName, selection);
+    app.#stepIndex = await StepIndex.open(runner.root, languageName);
     app.currentTests = await app.listTests();
     app.testsRevision = 1;
     app.#startWatching();
@@ -256,43 +254,10 @@ export class ProjectApp {
       }];
     });
 
-    const queries: StepDefinitionQuery[] = [];
     for (const test of tests) {
-      test.steps.forEach((step, stepIndex) => {
-        queries.push({
-          uri: test.uri,
-          line: test.line,
-          stepIndex,
-          text: step.text,
-        });
-      });
-    }
-    let definitions: LanguageDefinitionFiles | undefined;
-    try {
-      definitions = await this.runner.language.stepDefinitions(
-        this.runner.root,
-        this.runner.configuration,
-        queries,
-      );
-    } catch (error) {
-      console.error(
-        `pepperoni: failed to resolve step definitions: ${
-          error instanceof Error ? error.message : error
-        }`,
-      );
-    }
-    if (definitions) {
-      for (const test of tests) {
-        test.steps.forEach((step, stepIndex) => {
-          const query: StepDefinitionQuery = {
-            uri: test.uri,
-            line: test.line,
-            stepIndex,
-            text: step.text,
-          };
-          const location = definitions.locations[stepDefinitionQueryKey(query)];
-          if (location) step.definition = location;
-        });
+      for (const step of test.steps) {
+        const location = this.#stepIndex?.find(step.text);
+        if (location) step.definition = location;
       }
     }
     return tests;
@@ -344,6 +309,10 @@ export class ProjectApp {
           }`,
         );
       }
+    }
+
+    if (configChanged || kinds.has("support")) {
+      await this.#stepIndex?.rebuild();
     }
 
     if (configChanged || kinds.has("feature") || kinds.has("support")) {

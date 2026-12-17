@@ -15,6 +15,23 @@ export async function firstExisting(root: string, names: string[]): Promise<stri
   return null;
 }
 
+/** Existing directories from `candidates`, relative to `root`. */
+export async function existingDirectories(
+  root: string,
+  candidates: readonly string[],
+): Promise<string[]> {
+  const dirs: string[] = [];
+  for (const candidate of candidates) {
+    try {
+      const stat = await Deno.stat(path.join(root, candidate));
+      if (stat.isDirectory) dirs.push(candidate);
+    } catch {
+      // not there
+    }
+  }
+  return dirs;
+}
+
 /** cucumber-js configuration for features found at `paths`, without reading a config file. */
 export async function sourcesConfiguration(
   root: string,

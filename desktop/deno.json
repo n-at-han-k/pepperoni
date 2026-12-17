@@ -24,6 +24,7 @@
     "@cucumber/cucumber": "npm:@cucumber/cucumber@13.3.0",
     "@cucumber/cucumber/api": "npm:@cucumber/cucumber@13.3.0/api",
     "@cucumber/gherkin": "npm:@cucumber/gherkin@43.1.1",
+    "@cucumber/language-service": "npm:@cucumber/language-service@^2.1.0",
     "@cucumber/messages": "npm:@cucumber/messages@35.0.0",
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.32.2",
     "@types/react": "npm:@types/react@^19",

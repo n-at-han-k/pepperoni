@@ -2,9 +2,11 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert";
 import path from "node:path";
 import type { Envelope, Pickle } from "@cucumber/messages";
 import { go } from "../languages/go.ts";
+import { languages } from "../languages/index.ts";
 import { javascript } from "../languages/javascript.ts";
 import { ruby } from "../languages/ruby.ts";
 import { messagesRuntime } from "../languages/support/messages_runtime.ts";
+import { StepIndex } from "../src/step_index.ts";
 
 async function tempDir(): Promise<string> {
   return await Deno.makeTempDir({ prefix: "pepperoni-bug-" });
@@ -187,86 +189,114 @@ Deno.test("go: runtime matches godog file:line:line event locations to selected 
   assertEquals(result.success, true);
 });
 
-Deno.test("javascript: stepDefinitions resolves step locations from dry-run messages", async () => {
-  const dir = await tempDir();
-  await write(path.join(dir, "cucumber.json"), JSON.stringify({ default: { paths: ["features"] } }));
-  await Deno.mkdir(path.join(dir, "features"), { recursive: true });
-  const binDir = path.join(dir, "node_modules", ".bin");
-  await Deno.mkdir(binDir, { recursive: true });
-  const lines = [
-    {
-      stepDefinition: {
-        id: "def-1",
-        pattern: { source: "a registered user", type: "CUCUMBER_EXPRESSION" },
-        sourceReference: {
-          uri: "features/step_definitions/steps.js",
-          location: { line: 7, column: 1 },
-        },
-      },
-    },
-    {
-      pickle: {
-        id: "p-1",
-        uri: "features/login.feature",
-        location: { line: 3 },
-        name: "login",
-        language: "en",
-        steps: [
-          { id: "s-1", text: "a registered user" },
-          { id: "s-2", text: "missing definition" },
-        ],
-        tags: [],
-        astNodeIds: ["scenario-1"],
-      },
-    },
-    {
-      testCase: {
-        id: "tc-1",
-        pickleId: "p-1",
-        testSteps: [
-          { id: "ts-1", pickleStepId: "s-1", stepDefinitionIds: ["def-1"] },
-          { id: "ts-2", pickleStepId: "s-2", stepDefinitionIds: [] },
-        ],
-      },
-    },
-  ].map((line) => JSON.stringify(line)).join("\n");
-  const script = path.join(binDir, "cucumber-js");
-  await Deno.writeTextFile(script, `#!/bin/sh\ncat <<'JSON'\n${lines}\nJSON\n`);
-  await Deno.chmod(script, 0o755);
-
-  const configFile = await javascript.findConfig(dir);
-  const config = await javascript.loadConfiguration(dir, configFile!);
-  const result = await javascript.stepDefinitions(dir, config, [
-    { uri: "features/login.feature", line: 3, stepIndex: 0, text: "a registered user" },
-    { uri: "features/login.feature", line: 3, stepIndex: 1, text: "missing definition" },
-  ]);
-  assertEquals(result.files, ["features/step_definitions/steps.js"]);
-  assertEquals(result.locations["features/login.feature:3:0"], {
-    uri: "features/step_definitions/steps.js",
-    line: 7,
-    column: 1,
-  });
-  assert(!("features/login.feature:3:1" in result.locations));
+Deno.test("languages: registry exposes 11 adapters", () => {
+  assertEquals(
+    Object.keys(languages).sort(),
+    [
+      "csharp",
+      "go",
+      "java",
+      "javascript",
+      "kotlin",
+      "php",
+      "python",
+      "ruby",
+      "rust",
+      "scala",
+      "typescript",
+    ],
+  );
 });
 
-Deno.test("go: stepDefinitions scans Go step registrations", async () => {
+Deno.test("scaffold adapters: discover config and feature directories", async () => {
+  const fixtures = [
+    ["java", "pom.xml"],
+    ["scala", "build.sbt"],
+    ["kotlin", "build.gradle.kts"],
+    ["csharp", "specflow.json"],
+    ["php", "behat.yml"],
+    ["python", "behave.ini"],
+    ["rust", "Cargo.toml"],
+    ["typescript", "cucumber.json"],
+  ] as const;
+  for (const [name, configName] of fixtures) {
+    const dir = await tempDir();
+    if (name === "typescript") {
+      await write(
+        path.join(dir, configName),
+        JSON.stringify({ default: { paths: ["features"] } }),
+      );
+    } else {
+      await write(path.join(dir, configName), "");
+    }
+    await write(path.join(dir, "features/hello.feature"), "Feature: Hello\n  Scenario: World\n");
+    const configFile = await languages[name].findConfig(dir);
+    assert(configFile, `${name} should find ${configName}`);
+    const config = await languages[name].loadConfiguration(dir, configFile!);
+    assertEquals(config.sources.paths, ["features"]);
+  }
+});
+
+Deno.test("step index: resolves Java/Python definitions with language-service", async () => {
   const dir = await tempDir();
-  await write(path.join(dir, "go.mod"), "module example\n\nrequire github.com/cucumber/godog v0.12.0\n");
+  await write(
+    path.join(dir, "src/test/java/StepDefinitions.java"),
+    `import io.cucumber.java.en.Given;
+public class StepDefinitions {
+  @Given("a java step")
+  void aJavaStep() {}
+}
+`,
+  );
+  await write(
+    path.join(dir, "features/steps.py"),
+    `@given("a python step")
+def a_python_step(context):
+    pass
+`,
+  );
+  const javaIndex = await StepIndex.open(dir, "java");
+  const javaDefinition = javaIndex.find("a java step");
+  assertEquals(javaDefinition?.uri, "src/test/java/StepDefinitions.java");
+  assertEquals(javaDefinition?.line, 3);
+  assert(javaIndex.find("missing") === undefined);
+
+  const pythonIndex = await StepIndex.open(dir, "python");
+  const pythonDefinition = pythonIndex.find("a python step");
+  assertEquals(pythonDefinition?.uri, "features/steps.py");
+  assertEquals(pythonDefinition?.line, 1);
+});
+
+Deno.test("step index: resolves JS/Ruby/Go definitions with language-service", async () => {
+  const dir = await tempDir();
+  await write(
+    path.join(dir, "features/step_definitions/steps.js"),
+    "Given('a registered user {string}', () => {})\nWhen('I add {int} and {int}', () => {})\n",
+  );
+  await write(
+    path.join(dir, "features/step_definitions/steps.rb"),
+    "Given(/^a ruby step$/) do\nend\n",
+  );
   await write(
     path.join(dir, "steps_test.go"),
-    "package example\nfunc InitializeScenario(ctx *godog.ScenarioContext) {\n  ctx.Step(`^a registered user \"([^\"]*)\"$`, handler)\n}\n",
+    "package example\nfunc InitializeScenario(ctx *godog.ScenarioContext) {\n  ctx.Step(`^a go step$`, handler)\n}\n",
   );
-  const config = await go.loadConfiguration(dir, (await go.findConfig(dir))!);
-  const result = await go.stepDefinitions(dir, config, [
-    { uri: "features/login.feature", line: 2, stepIndex: 0, text: 'a registered user "Ada"' },
-    { uri: "features/login.feature", line: 2, stepIndex: 1, text: "unknown step" },
-  ]);
-  assertEquals(result.files, ["steps_test.go"]);
-  assertEquals(result.locations["features/login.feature:2:0"], {
-    uri: "steps_test.go",
-    line: 3,
-  });
-  assert(!("features/login.feature:2:1" in result.locations));
+
+  const js = await StepIndex.open(dir, "javascript");
+  const jsDefinition = js.find('a registered user "Ada"');
+  assertEquals(jsDefinition?.uri, "features/step_definitions/steps.js");
+  assertEquals(jsDefinition?.line, 1);
+  assert(js.find("missing definition") === undefined);
+
+  const rubyIndex = await StepIndex.open(dir, "ruby");
+  const rubyDefinition = rubyIndex.find("a ruby step");
+  assertEquals(rubyDefinition?.uri, "features/step_definitions/steps.rb");
+  assertEquals(rubyDefinition?.line, 1);
+
+  const goIndex = await StepIndex.open(dir, "go");
+  const goDefinition = goIndex.find("a go step");
+  assertEquals(goDefinition?.uri, "steps_test.go");
+  assertEquals(goDefinition?.line, 3);
 });
 
 Deno.test("messages runtime: preserves child meta, parseError, and testRunFinished message", async () => {

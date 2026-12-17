@@ -2,7 +2,6 @@ import { parse } from "yaml";
 import path from "node:path";
 import type { Language } from "./types.ts";
 import { firstExisting, sourcesConfiguration } from "./support/config.ts";
-import { collectStepDefinitions } from "./support/definition_messages.ts";
 import { messagesRuntime } from "./support/messages_runtime.ts";
 import { locations } from "./support/pickles.ts";
 import { spawn } from "./support/process.ts";
@@ -100,24 +99,6 @@ export const ruby: Language = {
         return spawn("cucumber", args, root, signal);
       }
     }),
-
-  async stepDefinitions(root, _configuration, queries) {
-    if (queries.length === 0) return { files: [], locations: {} };
-    const args = ["--format", "message", "--dry-run"];
-    try {
-      const signal = AbortSignal.timeout(20_000);
-      let child;
-      try {
-        Deno.statSync(path.join(root, "Gemfile"));
-        child = spawn("bundle", ["exec", "cucumber", ...args], root, signal);
-      } catch {
-        child = spawn("cucumber", args, root, signal);
-      }
-      return await collectStepDefinitions(root, child, queries);
-    } catch {
-      return { files: [], locations: {} };
-    }
-  },
 };
 
 function runtimeArgs(options: { dryRun?: boolean; failFast?: boolean; retry?: number; strict?: boolean }): string[] {
