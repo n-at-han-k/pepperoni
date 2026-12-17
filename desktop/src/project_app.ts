@@ -72,7 +72,7 @@ export class ProjectApp {
   runRevision = 0;
 
   #refreshChain: Promise<void> = Promise.resolve();
-  #watcher?: Deno.FsWatcher;
+  #watchers: Deno.FsWatcher[] = [];
   #stepIndex?: StepIndex;
 
   private constructor(runner: Runner, languageName: string, selection: Selection) {
@@ -212,7 +212,7 @@ export class ProjectApp {
   }
 
   close(): void {
-    this.#watcher?.close();
+    for (const watcher of this.#watchers) watcher.close();
     this.runController.stop();
   }
 
@@ -265,7 +265,7 @@ export class ProjectApp {
 
   #classifyChange(filePath: string): ChangeKind | undefined {
     const rel = path.relative(this.runner.root, path.resolve(filePath));
-    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return undefined;
+    if (!rel || path.isAbsolute(rel)) return undefined;
     const segments = rel.split(path.sep);
     if (segments.some((segment) => IGNORED_SEGMENTS.has(segment))) return undefined;
     const base = segments[segments.length - 1];
@@ -356,7 +356,16 @@ export class ProjectApp {
 
   async #watchProject(): Promise<void> {
     try {
-      this.#watcher = Deno.watchFs(this.runner.root, { recursive: true });
+      // Watch the root plus every directory the config's paths/require point
+      // at (features and step/support files may live outside the root).
+      const dirs = new Set([this.runner.root]);
+      for (const pattern of [
+        ...(this.runner.configuration.sources.paths ?? []),
+        ...(this.runner.configuration.support.requirePaths ?? []),
+        ...(this.runner.configuration.support.importPaths ?? []),
+      ]) {
+        dirs.add(path.resolve(this.runner.root, path.dirname(pattern.split("*")[0])));
+      }
       const pending = new Set<string>();
       const changes$ = new Subject<void>();
       changes$.pipe(debounceTime(200)).subscribe(() => {
@@ -364,13 +373,17 @@ export class ProjectApp {
         pending.clear();
         this.#scheduleRefresh(changed);
       });
-      for await (const event of this.#watcher) {
-        for (const filePath of event.paths) {
-          if (!this.#classifyChange(filePath)) continue;
-          pending.add(filePath);
-          changes$.next();
+      await Promise.all([...dirs].map(async (dir) => {
+        const watcher = Deno.watchFs(dir, { recursive: true });
+        this.#watchers.push(watcher);
+        for await (const event of watcher) {
+          for (const filePath of event.paths) {
+            if (!this.#classifyChange(filePath)) continue;
+            pending.add(filePath);
+            changes$.next();
+          }
         }
-      }
+      }));
     } catch (error) {
       console.error(
         `pepperoni: file watcher unavailable: ${
