@@ -287,21 +287,44 @@ function TestNode({
   );
 }
 
-interface FeatureGroup {
+export interface FeatureGroup {
   uri: string;
   name: string;
   fileName: string;
   tests: TestView[];
 }
 
-interface DirectoryNodeData {
+export interface DirectoryNodeData {
   name: string;
   path: string;
   dirs: Map<string, DirectoryNodeData>;
   features: Map<string, FeatureGroup>;
 }
 
-function buildForest(tests: TestView[]): DirectoryNodeData {
+export type ForestEntry =
+  | { kind: "directory"; key: string; name: string; dir: DirectoryNodeData }
+  | { kind: "feature"; key: string; name: string; feature: FeatureGroup };
+
+/** Directories and feature files interleaved in lexical order at each level. */
+export function sortedEntries(node: DirectoryNodeData): ForestEntry[] {
+  const entries: ForestEntry[] = [
+    ...[...node.dirs.values()].map((dir) => ({
+      kind: "directory" as const,
+      key: `dir:${dir.path}`,
+      name: dir.name,
+      dir,
+    })),
+    ...[...node.features.values()].map((feature) => ({
+      kind: "feature" as const,
+      key: `feature:${feature.uri}`,
+      name: feature.fileName,
+      feature,
+    })),
+  ];
+  return entries.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function buildForest(tests: TestView[]): DirectoryNodeData {
   const root: DirectoryNodeData = {
     name: "",
     path: "",
@@ -360,9 +383,10 @@ function buildForest(tests: TestView[]): DirectoryNodeData {
 }
 
 function collectFeatureUris(node: DirectoryNodeData): string[] {
-  const uris = [...node.features.values()].map((feature) => feature.uri);
-  for (const dir of node.dirs.values()) {
-    uris.push(...collectFeatureUris(dir));
+  const uris: string[] = [];
+  for (const entry of sortedEntries(node)) {
+    if (entry.kind === "feature") uris.push(entry.feature.uri);
+    else uris.push(...collectFeatureUris(entry.dir));
   }
   return uris;
 }
@@ -380,6 +404,9 @@ function FeatureNode({
 }) {
   const [open, setOpen] = useAutoOpen(
     feature.tests.some((test) => testIsRunning(testKey(test), run)),
+  );
+  const tests = feature.tests.slice().sort((a, b) =>
+    a.line - b.line || a.name.localeCompare(b.name)
   );
   return (
     <Tree
@@ -406,7 +433,7 @@ function FeatureNode({
       onUpdate={setOpen}
       hover
     >
-      {feature.tests.map((test) => {
+      {tests.map((test) => {
         const key = testKey(test);
         return (
           <TestNode
@@ -443,10 +470,7 @@ function DirectoryNode({
   controls?: RunControls;
   running: boolean;
 }) {
-  const dirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const features = [...node.features.values()].sort((a, b) =>
-    a.fileName.localeCompare(b.fileName)
-  );
+  const entries = sortedEntries(node);
   const uris = collectFeatureUris(node);
   const [open, setOpen] = useAutoOpen(directoryHasRunningTest(node, run));
 
@@ -469,24 +493,27 @@ function DirectoryNode({
       onUpdate={setOpen}
       hover
     >
-      {dirs.map((dir) => (
-        <DirectoryNode
-          key={dir.path}
-          node={dir}
-          run={run}
-          controls={controls}
-          running={running}
-        />
-      ))}
-      {features.map((feature) => (
-        <FeatureNode
-          key={feature.uri}
-          feature={feature}
-          run={run}
-          controls={controls}
-          running={running}
-        />
-      ))}
+      {entries.map((entry) =>
+        entry.kind === "directory"
+          ? (
+            <DirectoryNode
+              key={entry.key}
+              node={entry.dir}
+              run={run}
+              controls={controls}
+              running={running}
+            />
+          )
+          : (
+            <FeatureNode
+              key={entry.key}
+              feature={entry.feature}
+              run={run}
+              controls={controls}
+              running={running}
+            />
+          )
+      )}
     </Tree>
   );
 }
@@ -515,34 +542,34 @@ export function TestList({
   }
   const running = run.status === "running";
   const forest = buildForest(tests);
-  const dirs = [...forest.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const features = [...forest.features.values()].sort((a, b) =>
-    a.fileName.localeCompare(b.fileName)
-  );
+  const entries = sortedEntries(forest);
 
   return (
     <>
       <h1>Tests ({tests.length})</h1>
       <RunToolbar run={run} controls={controls} />
       <div className="forest">
-        {dirs.map((dir) => (
-          <DirectoryNode
-            key={dir.path}
-            node={dir}
-            run={run}
-            controls={controls}
-            running={running}
-          />
-        ))}
-        {features.map((feature) => (
-          <FeatureNode
-            key={feature.uri}
-            feature={feature}
-            run={run}
-            controls={controls}
-            running={running}
-          />
-        ))}
+        {entries.map((entry) =>
+          entry.kind === "directory"
+            ? (
+              <DirectoryNode
+                key={entry.key}
+                node={entry.dir}
+                run={run}
+                controls={controls}
+                running={running}
+              />
+            )
+            : (
+              <FeatureNode
+                key={entry.key}
+                feature={entry.feature}
+                run={run}
+                controls={controls}
+                running={running}
+              />
+            )
+        )}
       </div>
     </>
   );

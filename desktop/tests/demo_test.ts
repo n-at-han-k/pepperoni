@@ -4,8 +4,49 @@ import { languages } from "../languages/index.ts";
 import { Runner } from "../runner.ts";
 import { StepIndex } from "../src/step_index.ts";
 import { DEMO_CASES } from "../scripts/demo_cases.ts";
+import { buildForest, sortedEntries, type DirectoryNodeData } from "../src/tests.tsx";
+import type { TestView } from "../src/types.ts";
 
 const desktopRoot = path.resolve(import.meta.dirname!, "..");
+
+function flattenedFeatureOrder(node: DirectoryNodeData): string[] {
+  return sortedEntries(node).flatMap((entry) =>
+    entry.kind === "feature"
+      ? [entry.feature.uri]
+      : flattenedFeatureOrder(entry.dir)
+  );
+}
+
+Deno.test("demo/javascript: directories and feature files sort together", () => {
+  const feature = (uri: string, name: string, line: number, scenario: string): TestView => ({
+    feature: name,
+    uri,
+    line,
+    name: scenario,
+    tags: [],
+    steps: [],
+  });
+  const tests = [
+    feature("features/login/successful_login.feature", "Login", 3, "Successful login"),
+    feature(
+      "features/shopping_cart/cart_total.feature",
+      "Shopping cart total",
+      3,
+      "Cart total for two items",
+    ),
+    feature(
+      "features/shopping_cart/discounts/free_shipping.feature",
+      "Free shipping discount",
+      3,
+      "Free shipping",
+    ),
+  ];
+  assertEquals(flattenedFeatureOrder(buildForest(tests)), [
+    "features/login/successful_login.feature",
+    "features/shopping_cart/cart_total.feature",
+    "features/shopping_cart/discounts/free_shipping.feature",
+  ]);
+});
 
 for (const demo of DEMO_CASES) {
   const adapter = demo.adapter;
