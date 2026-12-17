@@ -1,0 +1,9 @@
+default:
+  autoload:
+    "": "%paths.base%/src"
+  suites:
+    default:
+      contexts:
+        - Pepperoni\Cucumber\Steps
+      paths:
+        - "%paths.base%/features"

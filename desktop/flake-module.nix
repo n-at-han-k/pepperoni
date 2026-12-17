@@ -164,7 +164,7 @@
         dontUnpack = true;
         buildPhase = ''
           mkdir -p $out
-          cp -a ${./demo}/. $out/
+          cp -a ${./demo/javascript}/. $out/
           chmod -R u+w $out
           ln -s ${demoNodeModules}/node_modules $out/node_modules
         '';

@@ -1,0 +1,17 @@
+{
+  "name": "n-at-han-k/pepperoni-cucumber",
+  "type": "project",
+  "require-dev": {
+    "behat/behat": "^3.18"
+  },
+  "autoload": {
+    "psr-4": {
+      "Pepperoni\\Cucumber\\": "src/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "composer/installers": true
+    }
+  }
+}

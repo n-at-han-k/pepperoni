@@ -63,30 +63,8 @@ function wasmDirectory(): string {
 function isGlueFile(languageName: string, relativePath: string): boolean {
   const extensions = GLUE_EXTENSIONS_BY_LANGUAGE[languageName];
   if (!extensions) return false;
-  const rel = relativePath.split(path.sep).join("/");
-  const base = path.basename(relativePath).toLowerCase();
-  const ext = path.extname(base);
-  if (!(ext in extensions)) return false;
-  switch (languageName) {
-    case "javascript":
-    case "typescript":
-    case "ruby":
-    case "php":
-      return rel.startsWith("features/");
-    case "go":
-      return base.endsWith("_test.go");
-    case "java":
-    case "scala":
-    case "kotlin":
-      return rel.startsWith("src/test/") || rel.startsWith("features/");
-    case "csharp":
-      return true;
-    case "python":
-    case "rust":
-      return rel.startsWith("features/") || rel.startsWith("tests/");
-    default:
-      return false;
-  }
+  const ext = path.extname(path.basename(relativePath).toLowerCase());
+  return ext in extensions;
 }
 
 async function findGlueFiles(root: string, languageName: string): Promise<string[]> {

@@ -4,6 +4,8 @@
   "exports": "./main.ts",
   "tasks": {
     "deps-hash": "deno run -A scripts/deps-hash.ts",
+    "test-demos": "deno run -A scripts/test_demos.ts",
+    "test-runners": "deno run -A scripts/test_demos.ts --runner",
     "patch": "nix build ..#cucumber-patched --out-link patches/cucumber",
     "install": {
       "command": "deno install",
