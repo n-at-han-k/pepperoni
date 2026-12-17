@@ -59,3 +59,39 @@ Deno.test("watcher refreshes catalogue when a feature outside the root changes",
     await Deno.remove(base, {recursive: true}).catch(() => {});
   }
 });
+
+Deno.test("openFile opens a feature outside the root in the editor", async () => {
+  const base = await Deno.makeTempDir({prefix: "pepperoni-open-"});
+  const root = path.join(base, "web");
+  const feature = path.join(base, "cucumber", "features", "a.feature");
+  const record = path.join(base, "editor-args.txt");
+  const editor = path.join(base, "fake-editor.sh");
+  const oldEditor = Deno.env.get("EDITOR");
+  let app: ProjectApp | undefined;
+  try {
+    await write(
+      path.join(root, "cucumber.json"),
+      JSON.stringify({default: {paths: ["../cucumber/features/**/*.feature"]}}),
+    );
+    await write(feature, "Feature: A\n\n  Scenario: one\n    Given a step\n");
+    await write(editor, `#!/bin/sh\necho "$@" > "${record}"\n`);
+    await Deno.chmod(editor, 0o755);
+    Deno.env.set("EDITOR", editor);
+
+    app = await ProjectApp.open("javascript", javascript, root, {});
+    const result = await app.openFile("../cucumber/features/a.feature", 3);
+    assertEquals(result, {ok: true});
+    await waitFor(() => {
+      try {
+        return Deno.readTextFileSync(record).includes(feature);
+      } catch {
+        return false;
+      }
+    });
+  } finally {
+    if (oldEditor === undefined) Deno.env.delete("EDITOR");
+    else Deno.env.set("EDITOR", oldEditor);
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
