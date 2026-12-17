@@ -1,5 +1,7 @@
 Various gherkin-related nonsense
 
+![Pepperoni desktop showing tests running](res/desktop-screenshot.png)
+
 ```sh
 nix run github:n-at-han-k/pepperoni#generate-feature -- path/to/spec.yaml
 ```
