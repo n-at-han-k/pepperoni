@@ -111,7 +111,10 @@ export class ProjectApp {
       }
     } catch {}
     const app = new ProjectApp(runner, languageName, selection, initialState);
-    app.#stepIndex = await StepIndex.open(runner.root, languageName);
+    app.#stepIndex = await StepIndex.open(runner.root, languageName, [
+      ...(runner.configuration.support.requirePaths ?? []),
+      ...(runner.configuration.support.importPaths ?? []),
+    ]);
     app.currentTests = await app.listTests();
     app.testsRevision = 1;
     app.#startWatching();

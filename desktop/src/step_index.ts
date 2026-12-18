@@ -67,8 +67,51 @@ function isGlueFile(languageName: string, relativePath: string): boolean {
   return ext in extensions;
 }
 
-async function findGlueFiles(root: string, languageName: string): Promise<string[]> {
-  const files: string[] = [];
+/** Minimal glob → RegExp (`**`, `*`, `?`), mirroring the LSP's glue patterns. */
+function globToRegExp(glob: string): RegExp {
+  const normalized = glob.split(path.sep).join("/");
+  let source = "^";
+  for (let i = 0; i < normalized.length;) {
+    if (normalized.startsWith("**/", i)) {
+      source += "(?:.*/)?";
+      i += 3;
+    } else if (normalized.startsWith("**", i)) {
+      source += ".*";
+      i += 2;
+    } else if (normalized[i] === "*") {
+      source += "[^/]*";
+      i++;
+    } else if (normalized[i] === "?") {
+      source += "[^/]";
+      i++;
+    } else {
+      source += normalized[i].replace(/[.+^${}()|[\]\\]/g, "\\$&");
+      i++;
+    }
+  }
+  return new RegExp(`${source}$`);
+}
+
+async function findGlueFiles(
+  root: string,
+  languageName: string,
+  glueGlobs?: readonly string[],
+): Promise<string[]> {
+  const patterns = (glueGlobs ?? []).filter((pattern) => pattern.length > 0);
+  const matchers = patterns.map((pattern) => ({
+    pattern: pattern.split(path.sep).join("/"),
+    regex: globToRegExp(pattern),
+  }));
+  const dirs = new Set<string>();
+  if (matchers.length > 0) {
+    for (const {pattern} of matchers) {
+      const base = pattern.split("*")[0];
+      dirs.add(path.isAbsolute(pattern) ? path.dirname(base) : path.resolve(root, path.dirname(base)));
+    }
+  } else {
+    dirs.add(root);
+  }
+  const files = new Set<string>();
   const scan = async (dir: string): Promise<void> => {
     let entries: Deno.DirEntry[];
     try {
@@ -85,29 +128,44 @@ async function findGlueFiles(root: string, languageName: string): Promise<string
         await scan(full);
       } else if (entry.isFile) {
         const relative = path.relative(root, full);
-        if (isGlueFile(languageName, relative)) files.push(full);
+        if (!isGlueFile(languageName, relative)) continue;
+        if (matchers.length > 0) {
+          const posixFull = full.split(path.sep).join("/");
+          const posixRelative = relative.split(path.sep).join("/");
+          const matched = matchers.some(({pattern, regex}) =>
+            regex.test(path.isAbsolute(pattern) ? posixFull : posixRelative)
+          );
+          if (!matched) continue;
+        }
+        files.add(full);
       }
     }
   };
-  await scan(root);
-  return files;
+  for (const dir of dirs) await scan(dir);
+  return [...files].sort();
 }
 
 /** Step-definition index backed by @cucumber/language-service (tree-sitter WASM). */
 export class StepIndex {
   readonly #root: string;
   readonly #languageName: string;
+  readonly #glueGlobs?: readonly string[];
   #builder?: ExpressionBuilder;
   #result?: ExpressionBuilderResult;
   #cache = new Map<string, StepDefinitionLocation | undefined>();
 
-  private constructor(root: string, languageName: string) {
+  private constructor(root: string, languageName: string, glueGlobs?: readonly string[]) {
     this.#root = root;
     this.#languageName = languageName;
+    this.#glueGlobs = glueGlobs;
   }
 
-  static async open(root: string, languageName: string): Promise<StepIndex> {
-    const index = new StepIndex(root, languageName);
+  static async open(
+    root: string,
+    languageName: string,
+    glueGlobs?: readonly string[],
+  ): Promise<StepIndex> {
+    const index = new StepIndex(root, languageName, glueGlobs);
     try {
       const adapter = new WasmParserAdapter(wasmDirectory());
       await adapter.init();
@@ -131,7 +189,7 @@ export class StepIndex {
       this.#result = undefined;
       return;
     }
-    const files = await findGlueFiles(this.#root, this.#languageName);
+    const files = await findGlueFiles(this.#root, this.#languageName, this.#glueGlobs);
     const sources: Source<LanguageName>[] = [];
     for (const file of files) {
       try {

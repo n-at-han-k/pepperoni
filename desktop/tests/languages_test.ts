@@ -309,6 +309,21 @@ Deno.test("step index: resolves JS/Ruby/Go definitions with language-service", a
   assertEquals(goDefinition?.line, 3);
 });
 
+Deno.test("step index: resolves definitions in a sibling steps dir outside the root", async () => {
+  const base = await tempDir();
+  const root = path.join(base, "web");
+  await write(
+    path.join(base, "cucumber/steps/steps.ts"),
+    "Given('a registered user {string}', () => {})\nWhen('I add {int} and {int}', () => {})\n",
+  );
+  await write(path.join(root, "api.ts"), "export {};\n");
+
+  const js = await StepIndex.open(root, "javascript", ["../cucumber/steps/**/*.ts"]);
+  const jsDefinition = js.find('a registered user "Ada"');
+  assertEquals(jsDefinition?.uri, "../cucumber/steps/steps.ts");
+  assertEquals(jsDefinition?.line, 1);
+});
+
 Deno.test("messages runtime: preserves child meta, parseError, and testRunFinished message", async () => {
   const emitted: Envelope[] = [];
   const runtime = messagesRuntime("/tmp/project", () => {

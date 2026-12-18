@@ -119,7 +119,7 @@ function RunButton({
   );
 }
 
-function OpenButton({
+export function OpenButton({
   label,
   disabled,
   onClick,
@@ -196,7 +196,7 @@ function RunToolbar({ run, controls, settingsStore }: { run: RunState; controls?
 }
 
 /** One step: keyword, text, and an optional doc string or data table. */
-function StepLabel({
+export function StepLabel({
   step,
   state,
   controls,
