@@ -10,6 +10,8 @@ import {
 import type { RunControls } from "./run_controls.ts";
 import type { RunStore } from "./run_store.ts";
 import type { TestStore } from "./test_store.ts";
+import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from "./settings_store.ts";
+import {Toggle} from "./components/Toggle.tsx";
 import type { StepView, TestView } from "./types.ts";
 
 const noopSubscribe = () => () => {};
@@ -38,6 +40,14 @@ function useRunState(store?: RunStore): RunState {
 }
 
 /** Subscribe to the live test list, falling back to the initial SSR data. */
+function useSettings(store?: SettingsStore): Settings {
+  return useSyncExternalStore(
+    store ? store.subscribe : noopSubscribe,
+    store ? store.getSnapshot : () => DEFAULT_SETTINGS,
+    () => DEFAULT_SETTINGS,
+  );
+}
+
 function useTests(initial: TestView[], store?: TestStore): TestView[] {
   return useSyncExternalStore(
     store ? store.subscribe : noopSubscribe,
@@ -138,7 +148,8 @@ function OpenButton({
   );
 }
 
-function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }) {
+function RunToolbar({ run, controls, settingsStore }: { run: RunState; controls?: RunControls; settingsStore?: SettingsStore }) {
+  const settings = useSettings(settingsStore);
   const running = run.status === "running";
   const tests = Object.values(run.tests);
   const passed = tests.filter((test) => test.status === "passed").length;
@@ -165,6 +176,14 @@ function RunToolbar({ run, controls }: { run: RunState; controls?: RunControls }
       >
         Stop
       </button>
+      <Toggle
+        label="Save results"
+        checked={settings.saveResults}
+        onChange={(enabled) => {
+          settingsStore?.setSettings({saveResults: enabled});
+          controls?.setSaveResults(enabled);
+        }}
+      />
       <span className={`status status-${run.status}`}>{run.status}</span>
       {(passed > 0 || failed > 0) && (
         <span className="summary">
@@ -523,14 +542,19 @@ export function TestList({
   tests: initialTests,
   testStore,
   store,
+  settingsStore,
   controls,
 }: {
   tests: TestView[];
   testStore?: TestStore;
   store?: RunStore;
+  settingsStore?: SettingsStore;
   controls?: RunControls;
 }) {
   const run = useRunState(store);
+  useEffect(() => {
+    if (run.saveResults !== undefined) settingsStore?.setSettings({saveResults: run.saveResults});
+  }, [run.saveResults, settingsStore]);
   const tests = useTests(initialTests, testStore);
   if (tests.length === 0) {
     return (
@@ -547,7 +571,7 @@ export function TestList({
   return (
     <>
       <h1>Tests ({tests.length})</h1>
-      <RunToolbar run={run} controls={controls} />
+      <RunToolbar run={run} controls={controls} settingsStore={settingsStore} />
       <div className="forest">
         {entries.map((entry) =>
           entry.kind === "directory"

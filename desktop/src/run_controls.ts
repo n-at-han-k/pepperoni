@@ -11,6 +11,7 @@ import type { RunSelection } from "./run_state.ts";
 export interface RunControls {
   run(selection?: RunSelection): void;
   stop(): void;
+  setSaveResults(enabled: boolean): void;
   openFile(path: string, line?: number, column?: number): void;
   dispose(): void;
 }
@@ -18,6 +19,7 @@ export interface RunControls {
 type RunCommand =
   | { type: "run"; selection: RunSelection }
   | { type: "stop" }
+  | { type: "saveResults"; enabled: boolean }
   | { type: "open"; path: string; line?: number; column?: number };
 
 async function sendCommand(command: RunCommand): Promise<void> {
@@ -27,6 +29,12 @@ async function sendCommand(command: RunCommand): Promise<void> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(command.selection),
+    });
+  } else if (command.type === "saveResults") {
+    response = await fetch("/api/save-results", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: command.enabled }),
     });
   } else if (command.type === "stop") {
     response = await fetch("/api/stop", { method: "POST" });
@@ -65,6 +73,7 @@ export function createRunControls(): RunControls {
   return {
     run: (selection = {}) => commands$.next({ type: "run", selection }),
     stop: () => commands$.next({ type: "stop" }),
+    setSaveResults: (enabled) => commands$.next({ type: "saveResults", enabled }),
     openFile: (path, line, column) => commands$.next({ type: "open", path, line, column }),
     dispose: () => {
       subscription.unsubscribe();

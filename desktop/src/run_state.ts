@@ -35,6 +35,8 @@ export interface RunState {
   tests: Record<string, TestState>;
   /** Keys belonging to the current/last run, for run-scoped summaries. */
   runKeys?: string[];
+  /** Whether results are persisted to disk (see RunController). */
+  saveResults?: boolean;
 }
 
 /** The subset of a run request sent from the UI. */
@@ -62,6 +64,7 @@ export type RunEvent =
   }
   | { type: "syncTests"; keys: string[]; clear?: string[] }
   | { type: "runStarted"; runId?: string }
+  | { type: "saveResultsChanged"; enabled: boolean }
   | { type: "testStarted"; key: string }
   | { type: "stepStarted"; key: string; step: number }
   | {
@@ -106,6 +109,9 @@ export function applyRunEvent(state: RunState, event: RunEvent): RunState {
       }
       return changed ? { ...state, tests } : state;
     }
+
+    case "saveResultsChanged":
+      return { ...state, saveResults: event.enabled };
 
     case "runStarted":
       return { ...state, status: "running", runId: event.runId, runKeys: [], durationMs: undefined, message: undefined };

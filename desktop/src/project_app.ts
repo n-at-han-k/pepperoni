@@ -5,7 +5,7 @@ import type { Language } from "../languages/index.ts";
 import { astLines } from "../languages/support/pickles.ts";
 import { Runner, type Selection } from "../runner.ts";
 import type { TestView } from "./types.ts";
-import { type ServerEvent, type RunState, testKey } from "./run_state.ts";
+import { EMPTY_RUN_STATE, type ServerEvent, type RunState, testKey } from "./run_state.ts";
 import { RunController } from "./run_server.ts";
 import { openInEditor } from "./open_editor.ts";
 import { StepIndex } from "./step_index.ts";
@@ -75,11 +75,20 @@ export class ProjectApp {
   #watchers: Deno.FsWatcher[] = [];
   #stepIndex?: StepIndex;
 
-  private constructor(runner: Runner, languageName: string, selection: Selection) {
+  private constructor(
+    runner: Runner,
+    languageName: string,
+    selection: Selection,
+    initialState?: RunState,
+  ) {
     this.runner = runner;
     this.languageName = languageName;
     this.selection = selection;
-    this.runController = new RunController(runner);
+    this.runController = new RunController(
+      runner,
+      path.join(runner.root, ".pepperoni-results.json"),
+      initialState,
+    );
     this.runController.subscribe((event) => {
       this.runRevision++;
       this.serverEvents$.next(event);
@@ -93,7 +102,15 @@ export class ProjectApp {
     selection: Selection,
   ): Promise<ProjectApp> {
     const runner = await Runner.open(language, root);
-    const app = new ProjectApp(runner, languageName, selection);
+    const resultsPath = path.join(root, ".pepperoni-results.json");
+    let initialState: RunState | undefined;
+    try {
+      const saved = JSON.parse(await Deno.readTextFile(resultsPath)) as RunState;
+      if (saved && typeof saved === "object" && saved.tests) {
+        initialState = { ...EMPTY_RUN_STATE, status: "idle", tests: saved.tests, runKeys: saved.runKeys, saveResults: true };
+      }
+    } catch {}
+    const app = new ProjectApp(runner, languageName, selection, initialState);
     app.#stepIndex = await StepIndex.open(runner.root, languageName);
     app.currentTests = await app.listTests();
     app.testsRevision = 1;
@@ -207,6 +224,10 @@ export class ProjectApp {
       };
     }
     return { ok: true };
+  }
+
+  setSaveResults(enabled: boolean): void {
+    this.runController.setSaveResults(enabled);
   }
 
   close(): void {

@@ -3,7 +3,7 @@
  * project root (e.g. root=web/, features+steps in a sibling cucumber/ dir).
  * Editing such a feature must refresh the test catalogue.
  */
-import {assertEquals} from "jsr:@std/assert";
+import {assert, assertEquals} from "jsr:@std/assert";
 import path from "node:path";
 import {javascript} from "../languages/javascript.ts";
 import {ProjectApp} from "../src/project_app.ts";
@@ -15,10 +15,10 @@ async function write(file: string, contents: string): Promise<void> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitFor(check: () => boolean, timeoutMs = 5_000): Promise<void> {
+async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (check()) return;
+    if (await check()) return;
     await sleep(100);
   }
   throw new Error("timed out waiting for condition");
@@ -91,6 +91,115 @@ Deno.test("openFile opens a feature outside the root in the editor", async () =>
   } finally {
     if (oldEditor === undefined) Deno.env.delete("LAUNCH_EDITOR");
     else Deno.env.set("LAUNCH_EDITOR", oldEditor);
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
+
+// The persistence toggle API under test (added with the feature).
+type SaveResultsApp = ProjectApp & { setSaveResults(enabled: boolean): void };
+const setSaveResults = (app: ProjectApp, enabled: boolean) =>
+  (app as SaveResultsApp).setSaveResults(enabled);
+
+async function saveResultsProject() {
+  // Inside the repo so the JS runner's `npx cucumber-js` resolves locally.
+  const base = await Deno.makeTempDir({prefix: "pepperoni-save-", dir: import.meta.dirname!});
+  const root = path.join(base, "web");
+  const feature = path.join(base, "cucumber", "features", "a.feature");
+  const resultsPath = path.join(root, ".pepperoni-results.json");
+  await write(
+    path.join(root, "cucumber.json"),
+    JSON.stringify({default: {paths: ["../cucumber/features/**/*.feature"]}}),
+  );
+  await write(feature, "Feature: A\n\n  Scenario: one\n    Given a step\n");
+  return {base, root, feature, resultsPath};
+}
+
+const fileExists = async (file: string) => {
+  try {
+    await Deno.stat(file);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+Deno.test("startup preloads saved results when the results file exists", async () => {
+  const {base, root, resultsPath} = await saveResultsProject();
+  let app: ProjectApp | undefined;
+  try {
+    const key = "../cucumber/features/a.feature:3";
+    await write(
+      resultsPath,
+      JSON.stringify({tests: {[key]: {status: "passed", durationMs: 7, steps: {}}}, runKeys: [key]}),
+    );
+
+    app = await ProjectApp.open("javascript", javascript, root, {});
+    assertEquals(app.state.tests[key]?.status, "passed");
+    assertEquals((app.state as {saveResults?: boolean}).saveResults, true);
+  } finally {
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
+
+Deno.test("checking save results dumps current results immediately", async () => {
+  const {base, root, resultsPath} = await saveResultsProject();
+  let app: ProjectApp | undefined;
+  try {
+    app = await ProjectApp.open("javascript", javascript, root, {});
+    setSaveResults(app, true);
+    await waitFor(async () => await fileExists(resultsPath));
+    const saved = JSON.parse(await Deno.readTextFile(resultsPath));
+    assert("tests" in saved);
+  } finally {
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
+
+Deno.test("enabled save dumps on every store update", async () => {
+  const {base, root, resultsPath} = await saveResultsProject();
+  let app: ProjectApp | undefined;
+  try {
+    const key = "../cucumber/features/a.feature:3";
+    await write(
+      resultsPath,
+      JSON.stringify({tests: {[key]: {status: "passed", durationMs: 7, steps: {}}}, runKeys: [key]}),
+    );
+
+    app = await ProjectApp.open("javascript", javascript, root, {});
+    setSaveResults(app, true);
+    await waitFor(async () => {
+      if (!(await fileExists(resultsPath))) return false;
+      const saved = JSON.parse(await Deno.readTextFile(resultsPath));
+      return saved.tests?.[key]?.status === "passed";
+    });
+
+    // A store update (here: syncTests clearing the entry) rewrites the file.
+    app.runController.syncTests([key], [key]);
+    await waitFor(async () => {
+      const saved = JSON.parse(await Deno.readTextFile(resultsPath));
+      return Object.keys(saved.tests ?? {}).length === 0;
+    });
+  } finally {
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
+
+Deno.test("unchecking save results deletes the results file", async () => {
+  const {base, root, resultsPath} = await saveResultsProject();
+  let app: ProjectApp | undefined;
+  try {
+    app = await ProjectApp.open("javascript", javascript, root, {});
+    setSaveResults(app, true);
+    await waitFor(async () => await fileExists(resultsPath));
+
+    setSaveResults(app, false);
+    await waitFor(async () => !(await fileExists(resultsPath)));
+    assertEquals((app.state as {saveResults?: boolean}).saveResults, false);
+  } finally {
     app?.close();
     await Deno.remove(base, {recursive: true}).catch(() => {});
   }

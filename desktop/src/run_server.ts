@@ -72,8 +72,37 @@ export class RunController {
   #active = false;
   #stopRequested = false;
 
-  constructor(runner: Runner) {
+  readonly #resultsPath?: string;
+  #saveTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(runner: Runner, resultsPath?: string, initialState?: RunState) {
     this.#runner = runner;
+    this.#resultsPath = resultsPath;
+    if (initialState) this.#state = initialState;
+  }
+
+  /** Enable/disable persistence: dump current results now, or delete the file. */
+  setSaveResults(enabled: boolean): void {
+    this.#emit({ type: "saveResultsChanged", enabled });
+    if (!this.#resultsPath) return;
+    if (enabled) {
+      this.#dumpResults();
+    } else {
+      if (this.#saveTimer) clearTimeout(this.#saveTimer);
+      Deno.remove(this.#resultsPath).catch(() => {});
+    }
+  }
+
+  #dumpResults(): void {
+    if (!this.#resultsPath) return;
+    const { tests, runKeys } = this.#state;
+    Deno.writeTextFile(this.#resultsPath, JSON.stringify({ tests, runKeys }, null, 2)).catch(() => {});
+  }
+
+  #scheduleDump(): void {
+    if (!this.#state.saveResults || !this.#resultsPath) return;
+    if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    this.#saveTimer = setTimeout(() => this.#dumpResults(), 250);
   }
 
   get state(): RunState {
@@ -93,6 +122,7 @@ export class RunController {
 
   #emit(event: RunEvent): void {
     this.#state = applyRunEvent(this.#state, event);
+    this.#scheduleDump();
     for (const listener of [...this.#listeners]) {
       try {
         listener(event);

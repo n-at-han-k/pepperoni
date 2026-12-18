@@ -175,6 +175,20 @@ Deno.serve(
     if (url.pathname === "/api/open") {
       return await openFileRequest(request);
     }
+    if (url.pathname === "/api/save-results") {
+      if (request.method !== "POST") {
+        return new Response("method not allowed", { status: 405 });
+      }
+      let enabled: unknown;
+      try {
+        enabled = (await request.json())?.enabled;
+      } catch {}
+      if (typeof enabled !== "boolean") {
+        return new Response("invalid enabled flag", { status: 400 });
+      }
+      app.setSaveResults(enabled);
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === "/api/stop") {
       if (request.method !== "POST") {
         return new Response("method not allowed", { status: 405 });

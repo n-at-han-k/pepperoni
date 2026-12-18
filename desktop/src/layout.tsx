@@ -87,6 +87,13 @@ const STYLES = `
   .error-message { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.15rem; padding: 0.4rem 0.6rem; background: var(--error-bg); color: var(--error-fg); border-left: 3px solid var(--error-border); border-radius: 3px; font-size: 0.85em; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
   .toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
   .summary { color: var(--muted); font-size: 0.85em; }
+  .toggle { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.85em; color: var(--muted); }
+  .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .toggle .slider { position: relative; width: 2rem; height: 1rem; border-radius: 1rem; background: var(--button-bg); border: 1px solid var(--button-border); transition: background 0.15s; flex: none; }
+  .toggle .slider::after { content: ""; position: absolute; top: 1px; left: 1px; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--button-fg); transition: transform 0.15s; }
+  .toggle input:checked + .slider { background: var(--primary-bg); }
+  .toggle input:checked + .slider::after { transform: translateX(1rem); background: var(--primary-fg); }
+  .toggle input:focus-visible + .slider { outline: 2px solid var(--primary-bg); outline-offset: 1px; }
   .run-button { border: 1px solid var(--button-border); background: var(--button-bg); border-radius: 3px; cursor: pointer; padding: 0.1rem 0.45rem; font: inherit; color: var(--button-fg); }
   .run-button:hover:not(:disabled) { background: var(--button-hover); }
   .run-button:disabled { opacity: 0.4; cursor: default; }
