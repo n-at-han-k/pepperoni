@@ -296,6 +296,8 @@
       checks.desktop-test = pkgs.stdenvNoCC.mkDerivation {
         name = "${pname}-test";
         inherit src;
+        # Checks must not require Node: tests that spawn real child runners
+        # live in integration_tests/, which run in a separate process.
         nativeBuildInputs = [ deno ];
         dontConfigure = true;
         buildPhase = ''
@@ -308,6 +310,9 @@
           chmod -R u+w $DENO_DIR
           ${linkCucumber}
 
+          # main.ts reads dist/client.js at startup; it is gitignored, so
+          # bundle it (esbuild is already in the cached deps) before tests.
+          deno task bundle
           deno test --cached-only -A tests/
           runHook postBuild
         '';
