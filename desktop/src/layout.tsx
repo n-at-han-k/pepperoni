@@ -88,45 +88,48 @@ const STYLES = `
   /* Header rows fixed; only the tree (last row) scrolls. */
   #tree { display: grid; grid-template-rows: auto auto 1fr; height: 100dvh; }
   .forest { overflow-y: auto; min-height: 0; }
-  h1 { font-size: 3ch; line-height: calc(var(--line-height) * 2); margin: 0; padding: var(--line-height) 2ch 0; }
+  h1 { line-height: var(--line-height); margin: 0; padding: var(--line-height) 2ch 0; }
   h2 { margin-bottom: var(--line-height); }
-  .uri { color: var(--muted); margin-left: 1ch; font-weight: normal; }
-  .test { margin: var(--line-height) 0 calc(var(--line-height) * 2); }
+  .uri { color: var(--muted); font-size: 1.3ch; margin-left: 1ch; font-weight: normal; }
+  .test { margin: var(--line-height) 0 4ch; }
   .name { font-weight: 600; }
   .line { color: var(--muted); margin-left: 1ch; }
   .tag { background: var(--tag-bg); color: var(--tag-fg); padding: 0 1ch; margin-left: 1ch; }
   .run-status { display: inline-flex; align-items: center; gap: 0; font-weight: 600; text-transform: uppercase; }
-  .status-icon { display: inline-block; width: 2ch; margin-right: 0; text-align: center; font-weight: 700; font-size: 2ch; line-height: 1; flex: none; }
+  .status-icon { display: inline-block; width: 1.3ch; margin-right: 0.3ch; text-align: center; font-weight: 700; font-size: 2.2ch; line-height: 1; flex: none; }
   .status-icon.status-passed { color: var(--passed-fg); }
   .status-icon.status-failed, .status-icon.status-undefined, .status-icon.status-ambiguous, .status-icon.status-unknown, .status-icon.status-errored { color: var(--failed-fg); }
   .status-icon.status-running { color: var(--muted); }
-  .spinner { display: inline-block; width: 2ch; height: 2ch; border: var(--border-thickness) solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spinner-spin 0.8s linear infinite; vertical-align: baseline; }
+  .spinner { display: inline-block; width: 1.1ch; height: 1.1ch; border: var(--border-thickness) solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spinner-spin 0.8s linear infinite; vertical-align: baseline; }
   @keyframes spinner-spin { to { transform: rotate(360deg); } }
   @media screen and (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   .status-icon.status-skipped, .status-icon.status-pending, .status-icon.status-idle, .status-icon.status-stopped { color: var(--skipped-fg); }
-  .message { color: var(--error-fg); margin-left: 1ch; white-space: pre-wrap; }
+  .message { color: var(--error-fg); font-size: 1.3ch; margin-left: 1ch; white-space: pre-wrap; }
   .node-label { display: block; width: 100%; }
-  .step-label { color: var(--muted); }
+  .node-label:not(.step-label) { font-weight: 700; }
+  .step-label { color: var(--muted); padding-left: 3ch; }
   .node-line { display: block; }
-  .error-message { display: block; width: 100%; margin: calc(var(--line-height) / 2) 0 0; padding: calc(var(--line-height) / 2) 1ch; background: var(--error-bg); color: var(--error-fg); border-left: calc(var(--border-thickness) * 2) solid var(--error-border); line-height: var(--line-height); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .toolbar { display: flex; align-items: center; gap: 1ch; padding: calc(var(--line-height) / 2) 2ch var(--line-height); flex-wrap: wrap; }
+  .error-message { display: block; width: 100%; margin: 1ch 0 0; padding: 1ch 1ch; background: var(--error-bg); color: var(--error-fg); font-size: 1.3ch; border-left: 4px solid var(--error-border); line-height: var(--line-height); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .toolbar { display: flex; align-items: center; gap: 1ch; padding: 1ch 2ch var(--line-height); flex-wrap: wrap; }
   .summary { color: var(--muted); }
   .toggle { display: inline-flex; align-items: center; gap: 1ch; cursor: pointer; color: var(--muted); }
   .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
-  .toggle .slider { position: relative; width: calc(var(--line-height) * 2); height: var(--line-height); border-radius: calc(var(--line-height) / 2); background: var(--button-bg); border: var(--border-thickness) solid var(--button-border); transition: background 0.15s; flex: none; }
-  .toggle .slider::after { content: ""; position: absolute; top: 0; left: 0; width: var(--line-height); height: var(--line-height); border-radius: 50%; background: var(--button-fg); transition: transform 0.15s; }
+  .toggle .slider { position: relative; width: 4ch; height: var(--line-height); border-radius: 1ch; background: var(--button-bg); border: var(--border-thickness) solid var(--button-border); transition: background 0.15s; flex: none; }
+  .toggle .slider::after { content: ""; position: absolute; top: 50%; left: 0.25ch; width: 1.5ch; height: 1.5ch; border-radius: 50%; background: var(--button-fg); transition: transform 0.15s; transform: translateY(-50%); }
   .toggle input:checked + .slider { background: var(--primary-bg); }
-  .toggle input:checked + .slider::after { transform: translateX(var(--line-height)); background: var(--primary-fg); }
+  .toggle input:checked + .slider::after { transform: translateX(2ch) translateY(-50%); background: var(--primary-fg); }
   .toggle input:focus-visible + .slider { outline: var(--border-thickness) solid var(--primary-bg); }
-  .run-button { border: var(--border-thickness) solid var(--button-border); background: var(--button-bg); cursor: pointer; padding: calc(var(--line-height) / 2 - var(--border-thickness)) calc(1ch - var(--border-thickness)); font: inherit; color: var(--button-fg); }
+  .run-button { border: var(--border-thickness) solid var(--button-border); background: var(--button-bg); cursor: pointer; padding: calc(1ch - var(--border-thickness)) calc(1ch - var(--border-thickness)); font: inherit; color: var(--button-fg); }
   .run-button:hover:not(:disabled) { background: var(--button-hover); }
   .run-button:disabled { opacity: 0.4; cursor: default; }
   .run-button.primary { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-fg); }
   .run-button.primary:hover:not(:disabled) { filter: brightness(0.92); }
   .run-button.stop { color: var(--failed-fg); }
   .run-button[aria-label^="Run"] { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; }
-  .run-button.open-button { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; }
-  .steps { margin: calc(var(--line-height) / 2) 0 0; padding-left: 3ch; }
+  .run-button.open-button { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; display: none; }
+  .tree-label:hover .open-button { display: inline-block; }
+  .tree-label .run-button { border: 1px solid var(--button-border); height: 0.9ch; padding: 0 1ch; font-size: 1ch; line-height: 1; }
+  .steps { margin: 1ch 0 0; padding-left: 3ch; }
   .steps li { padding: 0; }
   .kw { font-weight: 600; }
   /* Step keyword colours */
@@ -134,9 +137,9 @@ const STYLES = `
   .gh-when { color: var(--gh-when-fg); }
   .gh-then { color: var(--gh-then-fg); }
   .gh-and { color: var(--gh-and-fg); }
-  pre { margin: var(--line-height) 0; background: var(--pre-bg); color: var(--fg); padding: calc(var(--line-height) / 2) 1ch; }
-  table { border-collapse: collapse; margin: 0 0 calc(var(--line-height) * 2); }
-  td, th { border: var(--border-thickness) solid var(--border); padding: calc(var(--line-height) / 2 - var(--border-thickness)) calc(1ch - var(--border-thickness)); line-height: var(--line-height); vertical-align: top; text-align: left; }
+  pre { margin: var(--line-height) 0; background: var(--pre-bg); color: var(--fg); padding: 1ch 1ch; }
+  table { border-collapse: collapse; margin: 0 0 4ch; }
+  td, th { border: var(--border-thickness) solid var(--border); padding: calc(1ch - var(--border-thickness)) calc(1ch - var(--border-thickness)); line-height: var(--line-height); vertical-align: top; text-align: left; }
 
   /* Tree */
   .tree {
@@ -153,8 +156,6 @@ const STYLES = `
     width: 100%;
     display: inline-block;
     outline: none;
-    padding-left: 1ch;
-    padding-right: 2ch;
   }
   .tree-label:focus { background-color: var(--focus-color); color: var(--focus-text-color); }
   .tree-label:focus .uri, .tree-label:focus .line { color: inherit; }
@@ -166,13 +167,14 @@ const STYLES = `
     border-radius: var(--hover-radius);
   }
   .tree-arrow {
+    box-sizing: content-box;
     flex: none;
     margin: 0 1ch 0 0;
     display: inline-block;
     width: 0;
     height: 0;
     border-style: solid;
-    border-width: calc(var(--border-thickness) * 2) 0 calc(var(--border-thickness) * 2) calc(var(--border-thickness) * 2);
+    border-width: 1ch 0 1ch 1ch;
     border-color: transparent transparent transparent var(--arrow-color);
     vertical-align: baseline;
   }
