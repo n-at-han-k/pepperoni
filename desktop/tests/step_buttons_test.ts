@@ -97,6 +97,16 @@ Deno.test("step keywords get a colour class; other text stays plain", () => {
   assert(!classes.some((c) => c.includes("gh-string") || c.includes("gh-number")), classes.join("|"));
 });
 
+Deno.test("StepLabel renders the jump-to-error row id", () => {
+  const tree = StepLabel({
+    step: {keyword: "Given ", text: "a step"},
+    controls: undefined,
+    featureUri: "features/a.feature",
+    id: "step-row-features/a.feature:3-0",
+  });
+  assertEquals(tree.props.id, "step-row-features/a.feature:3-0");
+});
+
 Deno.test("status is an icon at the left of the label", () => {
   const passed = StatusIcon({state: {status: "passed", durationMs: 3}});
   assertEquals(passed.props.className, "status-icon status-passed");

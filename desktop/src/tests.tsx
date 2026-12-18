@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Tree } from "./components/tree.tsx";
 import {
   EMPTY_RUN_STATE,
@@ -173,7 +173,7 @@ export function OpenButton({
   );
 }
 
-function RunToolbar({ run, controls, settingsStore }: { run: RunState; controls?: RunControls; settingsStore?: SettingsStore }) {
+function RunToolbar({ run, controls, settingsStore, onJumpToError }: { run: RunState; controls?: RunControls; settingsStore?: SettingsStore; onJumpToError?: () => void }) {
   const settings = useSettings(settingsStore);
   const running = run.status === "running";
   const tests = Object.values(run.tests);
@@ -209,10 +209,24 @@ function RunToolbar({ run, controls, settingsStore }: { run: RunState; controls?
           controls?.setSaveResults(enabled);
         }}
       />
-      <span className="run-status">
-        <StatusIcon state={run} />
-        {run.status}
-      </span>
+      {failed > 0 && onJumpToError
+        ? (
+          <button
+            type="button"
+            className={`run-status run-status-button status-${run.status}`}
+            onClick={onJumpToError}
+            title="Scroll to the first error"
+          >
+            <StatusIcon state={run} />
+            {run.status}
+          </button>
+        )
+        : (
+          <span className={`run-status status-${run.status}`}>
+            <StatusIcon state={run} />
+            {run.status}
+          </span>
+        )}
       {(passed > 0 || failed > 0) && (
         <span className="summary">
           {passed} passed{failed > 0 ? `, ${failed} failed` : ""}
@@ -245,11 +259,13 @@ export function StepLabel({
   state,
   controls,
   featureUri,
+  id,
 }: {
   step: StepView;
   state?: StepState;
   controls?: RunControls;
   featureUri: string;
+  id?: string;
 }) {
   const definition = step.definition;
   const featureLabel = step.line !== undefined
@@ -261,7 +277,7 @@ export function StepLabel({
     }`
     : "No step definition found";
   return (
-    <span className="node-label step-label">
+    <span className="node-label step-label" id={id}>
       <span className="node-line">
         <StatusIcon state={state} />
         <span className={`kw ${stepKeywordClass(step.keyword)}`}>{step.keyword}</span>
@@ -313,7 +329,7 @@ function TestNode({
   const key = testKey(test);
   const [open, setOpen] = useAutoOpen(state?.status === "running");
   const label = (
-    <span className="node-label">
+    <span className="node-label" id={`test-row-${key}`}>
       <span className="node-line">
         <StatusIcon state={state} />
         {test.name}
@@ -340,6 +356,7 @@ function TestNode({
               state={state?.steps?.[i]}
               controls={controls}
               featureUri={test.uri}
+              id={`step-row-${key}-${i}`}
             />
           }
           open={false}
@@ -474,7 +491,7 @@ function FeatureNode({
   return (
     <Tree
       label={
-        <span className="node-label">
+        <span className="node-label" id={`feature-row-${feature.uri}`}>
           <span className="node-line">
             {feature.name}
             <span className="uri">{feature.uri}</span>
@@ -611,12 +628,72 @@ export function TestList({
   const running = run.status === "running";
   const forest = buildForest(tests);
   const entries = sortedEntries(forest);
+  const forestRef = useRef<HTMLDivElement>(null);
+  const [scrolledDown, setScrolledDown] = useState(false);
+
+  /** Scroll to the first failed step (or its scenario), flashing the row. */
+  const jumpToError = () => {
+    const isFailed = (s?: string) =>
+      s === "failed" || s === "undefined" || s === "ambiguous" || s === "unknown";
+    let stepId: string | undefined;
+    let testId: string | undefined;
+    let featureUri: string | undefined;
+    for (const test of tests) {
+      const key = testKey(test);
+      const state = run.tests[key];
+      if (!state || !isFailed(state.status)) continue;
+      testId = `test-row-${key}`;
+      featureUri = test.uri;
+      const stepIndex = Object.entries(state.steps ?? {})
+        .find(([, step]) => isFailed(step.status))?.[0];
+      if (stepIndex !== undefined) stepId = `step-row-${key}-${stepIndex}`;
+      break;
+    }
+    if (!testId) return;
+    const flash = (el: HTMLElement) => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      el.classList.add("row-flash");
+      setTimeout(() => el.classList.remove("row-flash"), 1600);
+    };
+    // The error message itself is the target, not the step/scenario row.
+    const errorTarget = () => {
+      const stepEl = stepId ? document.getElementById(stepId) : null;
+      return (stepEl?.querySelector(".error-message") as HTMLElement | null) ?? stepEl ??
+        document.getElementById(testId);
+    };
+    const target = errorTarget();
+    if (target) return flash(target);
+    // Collapsed feature: expand it, then retry once it renders.
+    const featureEl = featureUri ? document.getElementById(`feature-row-${featureUri}`) : null;
+    (featureEl?.closest(".tree-label") as HTMLElement | null)?.click();
+    requestAnimationFrame(() => {
+      const el = errorTarget();
+      if (el) flash(el);
+    });
+  };
 
   return (
     <>
       <h1>Tests ({tests.length})</h1>
-      <RunToolbar run={run} controls={controls} settingsStore={settingsStore} />
-      <div className="forest">
+      <RunToolbar run={run} controls={controls} settingsStore={settingsStore} onJumpToError={jumpToError} />
+      {scrolledDown && (
+        <button
+          type="button"
+          className="scroll-top-button"
+          onClick={() => {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            forestRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+          }}
+        >
+          scroll to top
+        </button>
+      )}
+      <div
+        className="forest"
+        ref={forestRef}
+        onScroll={(event) => setScrolledDown(event.currentTarget.scrollTop > 0)}
+      >
         {entries.map((entry) =>
           entry.kind === "directory"
             ? (
