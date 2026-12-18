@@ -128,7 +128,7 @@ const STYLES = `
   .run-button[aria-label^="Run"] { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; }
   .run-button.open-button { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; display: none; }
   .tree-label:hover .open-button { display: inline-block; }
-  .tree-label .run-button { border: 1px solid var(--button-border); height: 0.9ch; padding: 0 1ch; font-size: 1ch; line-height: 1; }
+  .tree-label .run-button { border: 1px solid var(--button-border); height: 1.8ch; padding: 0 1ch; font-size: 1ch; line-height: 1; }
   .steps { margin: 1ch 0 0; padding-left: 3ch; }
   .steps li { padding: 0; }
   .kw { font-weight: 600; }
@@ -167,17 +167,17 @@ const STYLES = `
     border-radius: var(--hover-radius);
   }
   .tree-arrow {
-    box-sizing: content-box;
     flex: none;
     margin: 0 1ch 0 0;
-    display: inline-block;
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-width: 1ch 0 1ch 1ch;
-    border-color: transparent transparent transparent var(--arrow-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1ch;
+    height: 2ch;
+    color: var(--arrow-color);
     vertical-align: baseline;
   }
+  .tree-arrow::before { content: "▸"; font-size: 1ch; line-height: 1; }
   .tree-arrow.tree-open { transform: rotateZ(90deg); }
   @media screen and (prefers-reduced-motion: reduce) {
     .tree-arrow { transition: none; }
