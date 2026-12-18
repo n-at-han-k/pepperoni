@@ -144,8 +144,12 @@ export const go: Language = {
           let failed = false;
           let sawRunFinished = false;
           const at = (location = "") => {
-            // godog may emit file:line or file:line:col (when given a file:line path).
-            const m = location.match(/^(.*):(\d+):(\d+)$/) ?? location.match(/^(.*):(\d+)$/);
+            // godog appends the selected line to the uri when given a
+            // file:line path, so events arrive as file:line:line and the
+            // actual event line is the last numeric suffix.
+            const rewritten = location.match(/^(.*\.feature)(?::\d+)*:(\d+)$/);
+            if (rewritten) return { file: rewritten[1], line: Number(rewritten[2]) };
+            const m = location.match(/^(.*):(\d+)$/);
             if (m) return { file: m[1], line: Number(m[2]) };
             return { file: location, line: 0 };
           };
