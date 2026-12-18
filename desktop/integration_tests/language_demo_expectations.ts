@@ -134,6 +134,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
       scenarios: 5,
       definitions: {},
       run: {
+        setup: [["dart", "pub", "get"]],
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
@@ -154,6 +155,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
       scenarios: 5,
       definitions: {},
       run: {
+        setup: [["mix", "deps.get"]],
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
@@ -298,6 +300,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
       scenarios: 5,
       definitions: {},
       run: {
+        setup: [["cpanm", "--notest", "--local-lib-contained", "local", "--installdeps", "."]],
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },

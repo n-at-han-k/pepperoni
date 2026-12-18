@@ -1,5 +1,6 @@
 import type { Language } from "./types.ts";
 import { existingDirectories, firstExisting, sourcesConfiguration } from "./support/config.ts";
+import { aggregateRuntime, aggregateSteps, collectCommand, messageFrom } from "./support/aggregate_runtime.ts";
 
 const CONFIG_FILES = ["mix.exs"];
 const FEATURE_DIRS = ["features", "test"];
@@ -13,16 +14,11 @@ export const elixir: Language = {
     return sourcesConfiguration(root, dirs.length ? dirs : ["features"]);
   },
 
-  runtime: () => ({
-    // TODO: run the Elixir test runner (e.g. `mix white_bread.run`) and
-    // translate its output into Cucumber Messages envelopes.
-    async create() {
-      return {
-        async run() {
-          // TODO: scaffolded runtime
-          return { success: false };
-        },
-      };
-    },
-  }),
+  // Run the project's WhiteBread suite and translate its aggregate result.
+  runtime: (root, signal) =>
+    aggregateRuntime(
+      () => collectCommand(root, signal, "mix", ["white_bread.run"]),
+      (source, result) =>
+        aggregateSteps(source, result, messageFrom(result.output, "not implemented")),
+    ),
 };

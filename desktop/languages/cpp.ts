@@ -1,5 +1,6 @@
 import type { Language } from "./types.ts";
 import { existingDirectories, firstExisting, sourcesConfiguration } from "./support/config.ts";
+import { aggregateRuntime, aggregateSteps, collectCommand, messageFrom } from "./support/aggregate_runtime.ts";
 
 const CONFIG_FILES = ["CMakeLists.txt", "Makefile", "meson.build"];
 const FEATURE_DIRS = ["features", "tests", "test"];
@@ -13,16 +14,17 @@ export const cpp: Language = {
     return sourcesConfiguration(root, dirs.length ? dirs : ["features"]);
   },
 
-  runtime: () => ({
-    // TODO: configure/build the C++ test runner (e.g. CMake + Make) and
-    // translate its output into Cucumber Messages envelopes.
-    async create() {
-      return {
-        async run() {
-          // TODO: scaffolded runtime
-          return { success: false };
-        },
-      };
-    },
-  }),
+  // Configure and build with CMake, then run the built `runner` binary
+  // over the submitted feature files and translate its aggregate result.
+  runtime: (root, signal) =>
+    aggregateRuntime(
+      async (files) => {
+        const configure = await collectCommand(root, signal, "cmake", ["-S", ".", "-B", "build"]);
+        if (!configure.success) return configure;
+        const build = await collectCommand(root, signal, "cmake", ["--build", "build"]);
+        if (!build.success) return build;
+        return collectCommand(root, signal, "./build/runner", files);
+      },
+      (source, result) => aggregateSteps(source, result, messageFrom(result.output, "failed")),
+    ),
 };

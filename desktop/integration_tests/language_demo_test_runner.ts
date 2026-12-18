@@ -234,7 +234,7 @@ async function copyProject(source: string, destination: string): Promise<void> {
   }
 }
 
-async function devShellPath(demoRoot: string): Promise<string> {
+async function devShellEnv(demoRoot: string): Promise<Map<string, string>> {
   const output = await new Deno.Command("nix", {
     args: [
       "develop",
@@ -242,7 +242,7 @@ async function devShellPath(demoRoot: string): Promise<string> {
       `path:${demoRoot}`,
       "--command",
       "printenv",
-      "PATH",
+      "-0",
     ],
     cwd: DESKTOP_ROOT,
     stdin: "null",
@@ -254,20 +254,28 @@ async function devShellPath(demoRoot: string): Promise<string> {
       `nix develop failed (exit ${output.code}): ${decoder.decode(output.stderr).trim()}`,
     );
   }
-  const value = decoder.decode(output.stdout).trim();
-  if (!value) throw new Error(`nix develop returned an empty PATH for ${demoRoot}`);
-  return value;
+  const env = new Map<string, string>();
+  for (const entry of decoder.decode(output.stdout).split("\0")) {
+    const eq = entry.indexOf("=");
+    if (eq > 0) env.set(entry.slice(0, eq), entry.slice(eq + 1));
+  }
+  // Shell bookkeeping that must not leak into the temp project copy.
+  for (const key of ["PWD", "OLDPWD", "SHLVL", "_"]) env.delete(key);
+  if (!env.get("PATH")) throw new Error(`nix develop returned an empty PATH for ${demoRoot}`);
+  return env;
 }
 
 async function runSetupCommand(
   projectRoot: string,
-  pathValue: string,
+  shellEnv: Map<string, string>,
   [command, ...args]: readonly [string, ...string[]],
 ): Promise<void> {
   const output = await new Deno.Command(command, {
     args,
     cwd: projectRoot,
-    env: { ...Deno.env.toObject(), PATH: pathValue },
+    // The full devShell environment, not just PATH: native builds in setups
+    // (e.g. CPAN XS modules) need the compiler flags nix develop exports.
+    env: { ...Deno.env.toObject(), ...Object.fromEntries(shellEnv) },
     stdin: "null",
     stdout: "piped",
     stderr: "piped",
@@ -295,9 +303,10 @@ async function runAdapterRuntime(
     tempRoot = await Deno.makeTempDir({ prefix: `pepperoni-demo-${testCase.language}-` });
     const projectRoot = path.join(tempRoot, "project");
     await copyProject(demoRoot, projectRoot);
-    const shellPath = await devShellPath(demoRoot);
+    const shellEnv = await devShellEnv(demoRoot);
+    const shellPath = shellEnv.get("PATH") ?? "";
     for (const command of expected.setup ?? []) {
-      await runSetupCommand(projectRoot, shellPath, command);
+      await runSetupCommand(projectRoot, shellEnv, command);
     }
 
     previousPath = Deno.env.get("PATH");

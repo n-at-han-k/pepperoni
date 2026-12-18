@@ -1,5 +1,6 @@
 import type { Language } from "./types.ts";
 import { existingDirectories, firstExisting, sourcesConfiguration } from "./support/config.ts";
+import { aggregateRuntime, aggregateSteps, collectCommand, messageFrom } from "./support/aggregate_runtime.ts";
 
 const CONFIG_FILES = ["pubspec.yaml"];
 const FEATURE_DIRS = ["features", "test"];
@@ -13,16 +14,12 @@ export const dart: Language = {
     return sourcesConfiguration(root, dirs.length ? dirs : ["features"]);
   },
 
-  runtime: () => ({
-    // TODO: run the Dart test runner (e.g. `dart pub get` and `dart run`)
-    // and translate its output into Cucumber Messages envelopes.
-    async create() {
-      return {
-        async run() {
-          // TODO: scaffolded runtime
-          return { success: false };
-        },
-      };
-    },
-  }),
+  // Run the project's gherkin runner (`dart run run.dart`, which carries
+  // its own feature configuration) and translate its aggregate result.
+  runtime: (root, signal) =>
+    aggregateRuntime(
+      () => collectCommand(root, signal, "dart", ["run", "run.dart"]),
+      (source, result) =>
+        aggregateSteps(source, result, messageFrom(result.output, "UnimplementedError")),
+    ),
 };
