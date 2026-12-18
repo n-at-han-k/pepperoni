@@ -26,6 +26,18 @@ export interface AdapterRuntimeExpectation {
   stepStatuses: Readonly<Record<string, number>>;
   /** Text that should appear in translated step failure messages. */
   includes?: readonly string[];
+  /**
+   * Expectation for running only the first listed scenario, submitted to
+   * the adapter through the same selection API (`paths: [uri:line]`) as a
+   * single-test run in the UI. Every adapter receives the same contract:
+   * execute exactly the submitted tests, no more, no fewer.
+   */
+  selected?: SelectedExpectation;
+}
+
+export interface SelectedExpectation {
+  success: boolean;
+  stepStatuses: Readonly<Record<string, number>>;
 }
 
 export interface AdapterExpectation {
@@ -67,6 +79,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: true,
         cases: 5,
         stepStatuses: { PASSED: 10 },
+        selected: { success: true, stepStatuses: { PASSED: 2 } },
       },
     },
   },
@@ -85,6 +98,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: true,
         cases: 5,
         stepStatuses: { PASSED: 10 },
+        selected: { success: true, stepStatuses: { PASSED: 2 } },
       },
     },
   },
@@ -103,6 +117,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
         includes: ["not implemented"],
       },
     },
@@ -122,6 +137,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { FAILED: 1, SKIPPED: 1 } },
         includes: ["UnimplementedError"],
       },
     },
@@ -141,6 +157,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { FAILED: 1, SKIPPED: 1 } },
         includes: ["not implemented"],
       },
     },
@@ -160,6 +177,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
       },
     },
   },
@@ -182,6 +200,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
         includes: ["TODO: implement me"],
       },
     },
@@ -235,6 +254,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 3,
         stepStatuses: { PASSED: 6, FAILED: 1 },
+        selected: { success: true, stepStatuses: { PASSED: 3 } },
         includes: ["cart total of 12 is below the 20 free-shipping minimum"],
       },
     },
@@ -258,6 +278,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
         includes: ["TODO: implement me"],
       },
     },
@@ -280,6 +301,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { FAILED: 1, SKIPPED: 1 } },
         includes: ["not implemented"],
       },
     },
@@ -300,6 +322,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
         includes: ["TODO: write pending definition"],
       },
     },
@@ -322,6 +345,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
       },
     },
   },
@@ -348,6 +372,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
       },
     },
   },
@@ -366,6 +391,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { FAILED: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { FAILED: 1, SKIPPED: 1 } },
         includes: ["not implemented: pending step"],
       },
     },
@@ -389,6 +415,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
         includes: ["TODO: implement me"],
       },
     },
@@ -409,6 +436,7 @@ export const DEMO_CASES: readonly DemoCase[] = [
         success: false,
         cases: 5,
         stepStatuses: { PENDING: 5, SKIPPED: 5 },
+        selected: { success: false, stepStatuses: { PENDING: 1, SKIPPED: 1 } },
       },
     },
   },

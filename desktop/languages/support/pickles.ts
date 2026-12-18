@@ -35,7 +35,23 @@ export function pickleKey(root: string, pickle: Pickle, lines: Map<string, numbe
   return key(root, pickle.uri, line);
 }
 
-/** `file:line` arguments selecting exactly these pickles. */
+const REGEXP_META = /[.*+?^${}()|[\]\\]/g;
+
+/**
+ * Arguments selecting exactly these pickles in a child cucumber CLI.
+ *
+ * Locations alone are not enough: cucumber-js merges CLI paths with the
+ * paths from the project's config file, and its line filter accepts every
+ * pickle from a file with no line mapping, so unselected features would
+ * run too. An anchored `--name` per pickle (supported by both cucumber-js
+ * and cucumber-ruby, the messagesRuntime runners) intersects with the
+ * locations so only the submitted list runs.
+ */
 export function locations(pickles: ReadonlyArray<SourcedPickle>): string[] {
-  return pickles.map(({ pickle, location }) => `${pickle.uri}:${location.line}`);
+  const locations = pickles.map(({ pickle, location }) => `${pickle.uri}:${location.line}`);
+  const names = [...new Set(pickles.map(({ pickle }) => pickle.name))];
+  return [
+    ...locations,
+    ...names.flatMap((name) => ["--name", `^${name.replace(REGEXP_META, "\\$&")}$`]),
+  ];
 }

@@ -305,6 +305,8 @@ async function runAdapterRuntime(
     try {
       const language = languages[testCase.language];
       const runner = await Runner.open(language, projectRoot);
+      const listed = await runner.list();
+      const firstPickle = listed.flatMap((envelope) => envelope.pickle ? [envelope.pickle] : [])[0];
       const envelopes: Envelope[] = [];
       const result = await runner.start({}, (envelope) => envelopes.push(envelope));
       if (result.success !== expected.success) {
@@ -335,6 +337,43 @@ async function runAdapterRuntime(
       for (const expectedText of expected.includes ?? []) {
         if (!messageText.includes(expectedText)) {
           failures.push(`failure messages did not include ${JSON.stringify(expectedText)}`);
+        }
+      }
+      // The same selection contract for every adapter: submit only the
+      // first listed scenario and require exactly that scenario to run.
+      if (expected.selected) {
+        if (!firstPickle) {
+          failures.push("selected run: no tests listed to select from");
+        } else {
+          const location = `${firstPickle.uri}:${firstPickle.location?.line ?? 0}`;
+          const selectedEnvelopes: Envelope[] = [];
+          const selectedResult = await runner.start({ paths: [location] }, (envelope) =>
+            selectedEnvelopes.push(envelope)
+          );
+          if (selectedResult.success !== expected.selected.success) {
+            failures.push(
+              `selected run (${location}) result.success: expected ${expected.selected.success}, got ${selectedResult.success}`,
+            );
+          }
+          const selectedCases = selectedEnvelopes.filter((envelope) =>
+            envelope.testCaseFinished
+          ).length;
+          if (selectedCases !== 1) {
+            failures.push(`selected test cases: expected 1, got ${selectedCases}`);
+          }
+          const selectedStatuses = countStepStatuses(selectedEnvelopes);
+          if (!sameStatusCounts(selectedStatuses, expected.selected.stepStatuses)) {
+            failures.push(
+              `selected step statuses (${location}): expected { ${
+                formatStatuses(expected.selected.stepStatuses)
+              } }, got { ${formatStatuses(selectedStatuses)} }`,
+            );
+          }
+          for (const envelope of selectedEnvelopes) {
+            const result = envelope.testStepFinished?.testStepResult;
+            if (result?.message) messages.push(result.message);
+            if (result?.exception?.message) messages.push(result.exception.message);
+          }
         }
       }
       return {
