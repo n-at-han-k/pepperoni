@@ -1,11 +1,12 @@
-import launchEditor from "launch-editor";
+import {open} from "@opensrc/deno-open";
 
-export function openInEditor(absolutePath: string, line?: number, column?: number): boolean {
-  const target = line === undefined
-    ? absolutePath
-    : `${absolutePath}:${line}${column === undefined ? "" : `:${column}`}`;
+export async function openInEditor(
+  absolutePath: string,
+  _line?: number,
+  _column?: number,
+): Promise<boolean> {
   try {
-    launchEditor(target);
+    await open(absolutePath);
     return true;
   } catch {
     return false;

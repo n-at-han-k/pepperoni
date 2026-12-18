@@ -1,8 +1,12 @@
 {
   "version": "5",
   "specifiers": {
+    "jsr:@opensrc/deno-open@*": "1.0.0",
+    "jsr:@opensrc/deno-open@1": "1.0.0",
     "jsr:@std/assert@*": "1.0.19",
+    "jsr:@std/assert@~0.218.2": "0.218.2",
     "jsr:@std/internal@^1.0.12": "1.0.14",
+    "jsr:@std/path@~0.218.2": "0.218.2",
     "npm:@cucumber/cucumber@13.3.0": "13.3.0",
     "npm:@cucumber/gherkin@43.1.1": "43.1.1",
     "npm:@cucumber/language-service@^2.1.0": "2.1.0",
@@ -11,7 +15,6 @@
     "npm:@types/react-dom@19": "19.3.0_@types+react@19.3.4",
     "npm:@types/react@19": "19.3.4",
     "npm:clsx@2": "2.1.1",
-    "npm:launch-editor@^2.14.2": "2.14.2",
     "npm:react-dom@19": "19.3.1_react@19.3.1",
     "npm:react@19": "19.3.1",
     "npm:rxjs@^7.8.2": "7.8.2",
@@ -19,6 +22,15 @@
     "npm:zod@^4.6.7": "4.6.7"
   },
   "jsr": {
+    "@opensrc/deno-open@1.0.0": {
+      "integrity": "590decada8cf2d50f4b35c7d3a8d642e18e45d6e47078ea02a4dbf0096bbf9fd",
+      "dependencies": [
+        "jsr:@std/path"
+      ]
+    },
+    "@std/assert@0.218.2": {
+      "integrity": "7f0a5a1a8cf86607cd6c2c030584096e1ffad27fc9271429a8cb48cfbdee5eaf"
+    },
     "@std/assert@1.0.19": {
       "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e",
       "dependencies": [
@@ -27,6 +39,12 @@
     },
     "@std/internal@1.0.14": {
       "integrity": "291516b3d4c35024d6ffbc0a9df5bf4c64116e05b50012cf846710152d2ffdf7"
+    },
+    "@std/path@0.218.2": {
+      "integrity": "b568fd923d9e53ad76d17c513e7310bda8e755a3e825e6289a0ce536404e2662",
+      "dependencies": [
+        "jsr:@std/assert@~0.218.2"
+      ]
     }
   },
   "npm": {
@@ -634,13 +652,6 @@
         "seed-random"
       ]
     },
-    "launch-editor@2.14.2": {
-      "integrity": "sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==",
-      "dependencies": [
-        "picocolors",
-        "shell-quote"
-      ]
-    },
     "lodash.merge@4.6.2": {
       "integrity": "sha512-0KpjqXRVvrYyCsX1swR/XTK0va6VQkQM6MNo7PqW77ByjAhoARA8EfrP1N4+KlKj8YS0ZUCtRT/YUuhyYDujIQ=="
     },
@@ -885,9 +896,6 @@
     "shebang-regex@3.0.0": {
       "integrity": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A=="
     },
-    "shell-quote@1.12.0": {
-      "integrity": "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="
-    },
     "side-channel-list@1.0.1": {
       "integrity": "sha512-mjn/0bi/oUURjc5Xl7IaWi/OJJJumuoJFQJfDDyO46+hBWsfaVM65TBHq2eoZBhzl9EchxOijpkbRC8SVBQU0w==",
       "dependencies": [
@@ -1078,6 +1086,7 @@
   },
   "workspace": {
     "dependencies": [
+      "jsr:@opensrc/deno-open@1",
       "npm:@cucumber/cucumber@13.3.0",
       "npm:@cucumber/gherkin@43.1.1",
       "npm:@cucumber/language-service@^2.1.0",
@@ -1086,7 +1095,6 @@
       "npm:@types/react-dom@19",
       "npm:@types/react@19",
       "npm:clsx@2",
-      "npm:launch-editor@^2.14.2",
       "npm:react-dom@19",
       "npm:react@19",
       "npm:rxjs@^7.8.2",

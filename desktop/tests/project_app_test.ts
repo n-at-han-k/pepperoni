@@ -65,8 +65,9 @@ Deno.test("openFile opens a feature outside the root in the editor", async () =>
   const root = path.join(base, "web");
   const feature = path.join(base, "cucumber", "features", "a.feature");
   const record = path.join(base, "editor-args.txt");
-  const editor = path.join(base, "fake-editor.sh");
-  const oldEditor = Deno.env.get("LAUNCH_EDITOR");
+  const bindir = path.join(base, "bin");
+  const editor = path.join(bindir, "xdg-open");
+  const oldPath = Deno.env.get("PATH");
   let app: ProjectApp | undefined;
   try {
     await write(
@@ -76,7 +77,7 @@ Deno.test("openFile opens a feature outside the root in the editor", async () =>
     await write(feature, "Feature: A\n\n  Scenario: one\n    Given a step\n");
     await write(editor, `#!/bin/sh\necho "$@" > "${record}"\n`);
     await Deno.chmod(editor, 0o755);
-    Deno.env.set("LAUNCH_EDITOR", editor);
+    Deno.env.set("PATH", `${bindir}:${oldPath ?? ""}`);
 
     app = await ProjectApp.open("javascript", javascript, root, {});
     const result = await app.openFile("../cucumber/features/a.feature", 3);
@@ -89,8 +90,8 @@ Deno.test("openFile opens a feature outside the root in the editor", async () =>
       }
     });
   } finally {
-    if (oldEditor === undefined) Deno.env.delete("LAUNCH_EDITOR");
-    else Deno.env.set("LAUNCH_EDITOR", oldEditor);
+    if (oldPath === undefined) Deno.env.delete("PATH");
+    else Deno.env.set("PATH", oldPath);
     app?.close();
     await Deno.remove(base, {recursive: true}).catch(() => {});
   }

@@ -216,7 +216,7 @@ export class ProjectApp {
       ? Math.floor(column)
       : undefined;
     try {
-      if (!openInEditor(absolute, lineNumber, columnNumber)) {
+      if (!(await openInEditor(absolute, lineNumber, columnNumber))) {
         return { ok: false, status: 500, error: "no editor configured" };
       }
     } catch (error) {
