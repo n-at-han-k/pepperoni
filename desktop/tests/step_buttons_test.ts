@@ -4,7 +4,8 @@
  * and {} must be disabled when no definition resolved.
  */
 import {assert, assertEquals} from "jsr:@std/assert";
-import {OpenButton, stepKeywordClass, StepLabel} from "../src/tests.tsx";
+import {OpenButton, stepKeywordClass, StepLabel, StatusIcon} from "../src/tests.tsx";
+import {Spinner} from "../src/components/spinner.tsx";
 import type {RunControls} from "../src/run_controls.ts";
 import type {StepView} from "../src/types.ts";
 
@@ -94,6 +95,38 @@ Deno.test("step keywords get a colour class; other text stays plain", () => {
   const classes = collect(tree).map((el) => String(el.props.className ?? ""));
   assert(classes.some((c) => c.includes("gh-given")), classes.join("|"));
   assert(!classes.some((c) => c.includes("gh-string") || c.includes("gh-number")), classes.join("|"));
+});
+
+Deno.test("status is an icon at the left of the label", () => {
+  const passed = StatusIcon({state: {status: "passed", durationMs: 3}});
+  assertEquals(passed.props.className, "status-icon status-passed");
+  assertEquals(passed.props.children, "✓");
+  assertEquals(passed.props.title, "passed · 3ms");
+
+  const failed = StatusIcon({state: {status: "failed", message: "boom"}});
+  assertEquals(failed.props.children, "✗");
+
+  // Running shows a spinner instead of a glyph.
+  const running = StatusIcon({state: {status: "running"}});
+  assertEquals(running.props.className, "status-icon status-running");
+  assertEquals(running.props.children.type, Spinner);
+
+  // No state yet: pending icon in the reserved slot.
+  const empty = StatusIcon({});
+  assertEquals(empty.props.className, "status-icon status-pending");
+  assertEquals(empty.props.children, "○");
+
+  // In a step label the icon comes before the keyword.
+  const tree = StepLabel({
+    step: {keyword: "Given ", text: "a step"},
+    state: {status: "passed"},
+    controls: undefined,
+    featureUri: "features/a.feature",
+  });
+  const flat = collect(tree);
+  const iconIndex = flat.findIndex((el) => el.type === StatusIcon);
+  const kwIndex = flat.findIndex((el) => String(el.props.className ?? "").includes("kw"));
+  assert(iconIndex >= 0 && kwIndex > iconIndex, `icon ${iconIndex} kw ${kwIndex}`);
 });
 
 Deno.test("{} button is disabled and opens nothing without a definition", () => {

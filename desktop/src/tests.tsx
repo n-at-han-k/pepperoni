@@ -12,6 +12,7 @@ import type { RunStore } from "./run_store.ts";
 import type { TestStore } from "./test_store.ts";
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from "./settings_store.ts";
 import {Toggle} from "./components/Toggle.tsx";
+import {Spinner} from "./components/spinner.tsx";
 import type { StepView, TestView } from "./types.ts";
 
 const noopSubscribe = () => () => {};
@@ -56,20 +57,44 @@ function useTests(initial: TestView[], store?: TestStore): TestView[] {
   );
 }
 
-function StatusBadge({ state }: { state?: StepState | TestState }) {
-  if (!state) return null;
+const STATUS_ICONS: Record<string, string> = {
+  passed: "✓",
+  failed: "✗",
+  undefined: "?",
+  ambiguous: "?",
+  unknown: "?",
+  errored: "✗",
+  pending: "○",
+  idle: "○",
+  skipped: "⊘",
+  stopped: "⊘",
+};
+
+/** Status icon shown at the left of a step/scenario label (slot always reserved). */
+export function StatusIcon(
+  { state }: { state?: { status: string; durationMs?: number; message?: string } },
+) {
+  if (!state) {
+    return (
+      <span className="status-icon status-pending" role="img" aria-label="Status: pending">
+        ○
+      </span>
+    );
+  }
   const details = [
+    state.status,
     state.durationMs != null ? `${state.durationMs}ms` : undefined,
     state.message,
   ].filter(Boolean).join(" · ");
 
   return (
     <span
-      className={`status status-${state.status}`}
-      title={details || undefined}
+      className={`status-icon status-${state.status}`}
+      title={details}
+      role="img"
       aria-label={`Status: ${state.status}`}
     >
-      {state.status}
+      {state.status === "running" ? <Spinner /> : STATUS_ICONS[state.status] ?? "?"}
     </span>
   );
 }
@@ -184,7 +209,10 @@ function RunToolbar({ run, controls, settingsStore }: { run: RunState; controls?
           controls?.setSaveResults(enabled);
         }}
       />
-      <span className={`status status-${run.status}`}>{run.status}</span>
+      <span className="run-status">
+        <StatusIcon state={run} />
+        {run.status}
+      </span>
       {(passed > 0 || failed > 0) && (
         <span className="summary">
           {passed} passed{failed > 0 ? `, ${failed} failed` : ""}
@@ -233,11 +261,11 @@ export function StepLabel({
     }`
     : "No step definition found";
   return (
-    <span className="node-label">
+    <span className="node-label step-label">
       <span className="node-line">
+        <StatusIcon state={state} />
         <span className={`kw ${stepKeywordClass(step.keyword)}`}>{step.keyword}</span>
         {step.text}
-        <StatusBadge state={state} />
         <OpenButton
           label={featureLabel}
           onClick={() => controls?.openFile(featureUri, step.line)}
@@ -287,10 +315,10 @@ function TestNode({
   const label = (
     <span className="node-label">
       <span className="node-line">
+        <StatusIcon state={state} />
         {test.name}
         <span className="line">:{test.line}</span>
         {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
-        <StatusBadge state={state} />
         <RunButton
           label={`Run ${test.name}`}
           disabled={running}

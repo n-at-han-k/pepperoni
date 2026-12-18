@@ -262,10 +262,11 @@ export const Tree = (props: TreeProps) => {
 
   /** Get the styles for padding based on depth */
   const getPaddingStyles = (depth: number) => {
-    const space = depth * 0.9 + 0.3;
+    const space = depth * 2 + 1;
     return {
-      paddingLeft: `${space}em`,
-      width: `calc(100% - ${space}em)`,
+      paddingLeft: `${space}ch`,
+      paddingRight: "2ch",
+      width: "100%",
     };
   };
 
