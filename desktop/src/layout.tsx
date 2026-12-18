@@ -85,10 +85,11 @@ const STYLES = `
   html { color-scheme: light dark; }
   body { font-family: var(--font-family); font-size: 14px; line-height: 2ch; margin: 0; background: var(--bg); color: var(--fg); }
   /* Header rows fixed; only the tree (last row) scrolls. */
-  #tree { position: relative; display: grid; grid-template-rows: auto auto 1fr; height: 100dvh; }
+  #tree { display: grid; grid-template-rows: auto auto 1fr; height: 100dvh; }
+  .forest-wrap { position: relative; min-height: 0; display: flex; flex-direction: column; }
   .scroll-top-button { position: absolute; top: 1ch; left: 50%; transform: translateX(-50%); z-index: 1; border: var(--border-thickness) solid var(--button-border); background: var(--button-bg); color: var(--button-fg); padding: calc(1ch - var(--border-thickness)) calc(2ch - var(--border-thickness)); font: inherit; cursor: pointer; }
   .scroll-top-button:hover { background: var(--button-hover); }
-  .forest { overflow-y: auto; min-height: 0; }
+  .forest { overflow-y: auto; min-height: 0; flex: 1; }
   h1 { font-size: inherit; line-height: 2ch; margin: 0; padding: 2ch 2ch 0; }
   h2 { margin-bottom: 2ch; }
   .uri { color: var(--muted); font-size: 1.5ch; margin-left: 1ch; font-weight: normal; }
@@ -138,6 +139,7 @@ const STYLES = `
   .run-button.open-button { margin-left: 1ch; padding: 0 1ch; vertical-align: baseline; display: none; }
   .tree-label:hover .open-button { display: inline-block; }
   .tree-label .run-button { border: 1px solid var(--button-border); padding: 0 1ch; font-size: 1.5ch; line-height: 1; }
+  .forest-wrap.is-running .run-button { display: none; }
   .steps { margin: 1ch 0 0; padding-left: 3ch; }
   .steps li { padding: 0; }
   .kw { font-weight: 600; }

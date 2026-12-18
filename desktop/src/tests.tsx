@@ -462,6 +462,33 @@ export function buildForest(tests: TestView[]): DirectoryNodeData {
   return root;
 }
 
+/** Aggregated status for a feature/directory row from descendant scenarios. */
+export function aggregateStatus(
+  tests: readonly TestView[],
+  run: RunState,
+): { status: string } | undefined {
+  const statuses = tests
+    .map((test) => run.tests[testKey(test)]?.status)
+    .filter((status) => status !== undefined);
+  if (statuses.length === 0) return undefined;
+  if (statuses.includes("running")) return { status: "running" };
+  if (
+    statuses.some((s) =>
+      s === "failed" || s === "undefined" || s === "ambiguous" || s === "unknown"
+    )
+  ) return { status: "failed" };
+  if (statuses.includes("passed")) return { status: "passed" };
+  if (statuses.includes("skipped")) return { status: "skipped" };
+  return { status: "pending" };
+}
+
+function collectTests(node: DirectoryNodeData): TestView[] {
+  const tests: TestView[] = [];
+  for (const feature of node.features.values()) tests.push(...feature.tests);
+  for (const dir of node.dirs.values()) tests.push(...collectTests(dir));
+  return tests;
+}
+
 function collectFeatureUris(node: DirectoryNodeData): string[] {
   const uris: string[] = [];
   for (const entry of sortedEntries(node)) {
@@ -493,6 +520,7 @@ function FeatureNode({
       label={
         <span className="node-label" id={`feature-row-${feature.uri}`}>
           <span className="node-line">
+            <StatusIcon state={aggregateStatus(feature.tests, run)} />
             {feature.name}
             <span className="uri">{feature.uri}</span>
             <RunButton
@@ -559,6 +587,7 @@ function DirectoryNode({
       label={
         <span className="node-label">
           <span className="node-line">
+            <StatusIcon state={aggregateStatus(collectTests(node), run)} />
             {node.name}
             <span className="uri">{node.path}</span>
             <RunButton
@@ -677,44 +706,46 @@ export function TestList({
     <>
       <h1>Tests ({tests.length})</h1>
       <RunToolbar run={run} controls={controls} settingsStore={settingsStore} onJumpToError={jumpToError} />
-      {scrolledDown && (
-        <button
-          type="button"
-          className="scroll-top-button"
-          onClick={() => {
-            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            forestRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-          }}
-        >
-          scroll to top
-        </button>
-      )}
-      <div
-        className="forest"
-        ref={forestRef}
-        onScroll={(event) => setScrolledDown(event.currentTarget.scrollTop > 0)}
-      >
-        {entries.map((entry) =>
-          entry.kind === "directory"
-            ? (
-              <DirectoryNode
-                key={entry.key}
-                node={entry.dir}
-                run={run}
-                controls={controls}
-                running={running}
-              />
-            )
-            : (
-              <FeatureNode
-                key={entry.key}
-                feature={entry.feature}
-                run={run}
-                controls={controls}
-                running={running}
-              />
-            )
+      <div className={running ? "forest-wrap is-running" : "forest-wrap"}>
+        {scrolledDown && (
+          <button
+            type="button"
+            className="scroll-top-button"
+            onClick={() => {
+              const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              forestRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+            }}
+          >
+            scroll to top
+          </button>
         )}
+        <div
+          className="forest"
+          ref={forestRef}
+          onScroll={(event) => setScrolledDown(event.currentTarget.scrollTop > 0)}
+        >
+          {entries.map((entry) =>
+            entry.kind === "directory"
+              ? (
+                <DirectoryNode
+                  key={entry.key}
+                  node={entry.dir}
+                  run={run}
+                  controls={controls}
+                  running={running}
+                />
+              )
+              : (
+                <FeatureNode
+                  key={entry.key}
+                  feature={entry.feature}
+                  run={run}
+                  controls={controls}
+                  running={running}
+                />
+              )
+          )}
+        </div>
       </div>
     </>
   );
