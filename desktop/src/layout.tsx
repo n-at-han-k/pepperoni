@@ -77,9 +77,11 @@ const STYLES = `
     }
   }
   html { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; font-size: 14px; margin: 0.75rem; background: var(--bg); color: var(--fg); }
-  h1 { font-size: 1.4em; margin: 0 0 0.5rem; }
+  body { font-family: system-ui, sans-serif; font-size: 14px; margin: 0; background: var(--bg); color: var(--fg); }
+  h1 { font-size: 1.4em; margin: 0; padding: 0.75rem 1rem 0; }
   h2 { margin-bottom: 0.25rem; }
+  p { padding: 0 1rem; }
+  .forest { padding: 0 1rem 0.75rem; }
   .uri { color: var(--muted); font-size: 0.8em; margin-left: 0.5rem; font-weight: normal; }
   .test { margin: 0.75rem 0 1.25rem; }
   .name { font-weight: 600; }
@@ -94,7 +96,7 @@ const STYLES = `
   .node-label { display: block; width: 100%; box-sizing: border-box; }
   .node-line { display: block; }
   .error-message { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.15rem; padding: 0.4rem 0.6rem; background: var(--error-bg); color: var(--error-fg); border-left: 3px solid var(--error-border); border-radius: 3px; font-size: 0.85em; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+  .toolbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem 0.75rem; flex-wrap: wrap; }
   .summary { color: var(--muted); font-size: 0.85em; }
   .toggle { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.85em; color: var(--muted); }
   .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
