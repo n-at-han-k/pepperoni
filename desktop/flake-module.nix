@@ -96,8 +96,9 @@
         # packuments (registry.json) change over time and would break the hash.
         installPhase = ''
           find $out -maxdepth 1 -type f -delete
-          rm -rf $out/gen $out/remote $out/location_data
+          rm -rf $out/gen $out/location_data
           find $out/npm -name registry.json -delete
+          find $out/remote -name '*.metadata.json' -delete
         '';
         dontFixup = true;
         outputHashMode = "recursive";
