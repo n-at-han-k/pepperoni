@@ -19,8 +19,12 @@ export interface StepView {
 
 export interface TestView {
   feature: string;
+  /** Feature keyword as in the source (e.g. "Feature"), when known. */
+  featureKeyword?: string;
   uri: string;
   line: number;
+  /** Scenario keyword as in the source (e.g. "Scenario Outline"), when known. */
+  keyword?: string;
   name: string;
   tags: string[];
   steps: StepView[];

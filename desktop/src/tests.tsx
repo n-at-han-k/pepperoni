@@ -12,6 +12,7 @@ import type { RunStore } from "./run_store.ts";
 import type { TestStore } from "./test_store.ts";
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from "./settings_store.ts";
 import {Toggle} from "./components/Toggle.tsx";
+import { GherkinText, headingLabel, keywordClass } from "./components/gherkin.tsx";
 import type { StepView, TestView } from "./types.ts";
 
 const noopSubscribe = () => () => {};
@@ -219,8 +220,8 @@ export function StepLabel({
   return (
     <span className="node-label">
       <span className="node-line">
-        <span className="kw">{step.keyword}</span>
-        {step.text}
+        <span className={`kw ${keywordClass(step.keyword)}`}>{step.keyword}</span>
+        <GherkinText text={step.text} />
         <StatusBadge state={state} />
         <OpenButton
           label={featureLabel}
@@ -237,13 +238,25 @@ export function StepLabel({
           {"{}"}
         </OpenButton>
       </span>
-      {step.docString != null && <pre>{step.docString}</pre>}
+      {step.docString != null && (
+        <pre>
+          <span className="gh-punct">"""</span>
+          {"\n"}
+          <GherkinText text={step.docString} />
+          {"\n"}
+          <span className="gh-punct">"""</span>
+        </pre>
+      )}
       {step.rows && (
         <table>
           <tbody>
             {step.rows.map((row, r) => (
               <tr key={r}>
-                {row.map((cell, c) => <td key={c}>{cell}</td>)}
+                {row.map((cell, c) => (
+                  <td key={c}>
+                    <GherkinText text={cell} />
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -271,7 +284,12 @@ function TestNode({
   const label = (
     <span className="node-label">
       <span className="node-line">
-        {test.name}
+        {test.keyword && (
+          <span className={`kw ${keywordClass(test.keyword)}`}>
+            {headingLabel(test.keyword)}
+          </span>
+        )}
+        <GherkinText text={test.name} />
         <span className="line">:{test.line}</span>
         {test.tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}
         <StatusBadge state={state} />
@@ -309,6 +327,8 @@ function TestNode({
 export interface FeatureGroup {
   uri: string;
   name: string;
+  /** Feature keyword as in the source (e.g. "Feature"), when known. */
+  keyword?: string;
   fileName: string;
   tests: TestView[];
 }
@@ -391,6 +411,7 @@ export function buildForest(tests: TestView[]): DirectoryNodeData {
       feature = {
         uri: test.uri,
         name: test.feature,
+        keyword: test.featureKeyword,
         fileName,
         tests: [],
       };
@@ -432,7 +453,10 @@ function FeatureNode({
       label={
         <span className="node-label">
           <span className="node-line">
-            {feature.name}
+            <span className={`kw ${keywordClass(feature.keyword ?? "Feature")}`}>
+              {headingLabel(feature.keyword ?? "Feature")}
+            </span>
+            <GherkinText text={feature.name} />
             <span className="uri">{feature.uri}</span>
             <RunButton
               label={`Run ${feature.name}`}

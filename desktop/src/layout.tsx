@@ -33,6 +33,15 @@ const STYLES = `
     --focus-text-color: #ffffff;
     --hover-color: rgba(0, 0, 0, 0.06);
     --arrow-color: #737373;
+    --gh-heading-fg: #6f42c1;
+    --gh-given-fg: #176c33;
+    --gh-when-fg: #175cd3;
+    --gh-then-fg: #b54708;
+    --gh-and-fg: #666666;
+    --gh-string-fg: #0a7ea4;
+    --gh-number-fg: #953448;
+    --gh-param-fg: #6f42c1;
+    --gh-punct-fg: #666666;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -66,6 +75,15 @@ const STYLES = `
       --focus-text-color: #ffffff;
       --hover-color: rgba(255, 255, 255, 0.08);
       --arrow-color: #aaaaaa;
+      --gh-heading-fg: #d2a8ff;
+      --gh-given-fg: #7be09a;
+      --gh-when-fg: #8ab4ff;
+      --gh-then-fg: #ffb86b;
+      --gh-and-fg: #a0a0a0;
+      --gh-string-fg: #7dd3fc;
+      --gh-number-fg: #ff9e9e;
+      --gh-param-fg: #d2a8ff;
+      --gh-punct-fg: #a0a0a0;
     }
   }
   html { color-scheme: light dark; }
@@ -105,6 +123,16 @@ const STYLES = `
   .steps { margin: 0.3rem 0 0; padding-left: 1.5rem; }
   .steps li { padding: 0.1rem 0; }
   .kw { font-weight: 600; }
+  /* Gherkin syntax highlighting */
+  .gh-kw-heading { color: var(--gh-heading-fg); }
+  .gh-kw-given { color: var(--gh-given-fg); }
+  .gh-kw-when { color: var(--gh-when-fg); }
+  .gh-kw-then { color: var(--gh-then-fg); }
+  .gh-kw-and { color: var(--gh-and-fg); font-style: italic; }
+  .gh-string { color: var(--gh-string-fg); }
+  .gh-number { color: var(--gh-number-fg); }
+  .gh-param { color: var(--gh-param-fg); font-style: italic; }
+  .gh-punct { color: var(--gh-punct-fg); }
   pre { margin: 0.25rem 0; background: var(--pre-bg); color: var(--fg); padding: 0.4rem 0.6rem; }
   table { border-collapse: collapse; margin: 0.25rem 0; }
   td, th { border: 1px solid var(--border); padding: 0.15rem 0.4rem; }
@@ -129,6 +157,7 @@ const STYLES = `
   }
   .tree-label:focus { background-color: var(--focus-color); color: var(--focus-text-color); }
   .tree-label:focus .uri, .tree-label:focus .line { color: inherit; }
+  .tree-label:focus .gh-kw, .tree-label:focus .gh-string, .tree-label:focus .gh-number, .tree-label:focus .gh-param { color: inherit; }
   .tree-label.tree-hover:hover:not(:focus) {
     background-color: var(--hover-color);
     border-radius: var(--hover-radius);

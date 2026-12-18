@@ -60,6 +60,52 @@ Deno.test("watcher refreshes catalogue when a feature outside the root changes",
   }
 });
 
+Deno.test("listTests carries feature/scenario keywords for highlighting", async () => {
+  // Inside the repo so the JS runner's `npx cucumber-js` resolves locally.
+  const base = await Deno.makeTempDir({prefix: "pepperoni-kw-", dir: import.meta.dirname!});
+  let app: ProjectApp | undefined;
+  try {
+    await write(
+      path.join(base, "cucumber.json"),
+      JSON.stringify({default: {paths: ["features/**/*.feature"]}}),
+    );
+    await write(
+      path.join(base, "features", "a.feature"),
+      [
+        "Feature: A",
+        "",
+        "  Scenario: one",
+        "    Given a step",
+        "",
+        "  Scenario Outline: many",
+        "    Given <n> things",
+        "",
+        "    Examples:",
+        "      | n |",
+        "      | 2 |",
+        "      | 3 |",
+        "",
+      ].join("\n"),
+    );
+
+    app = await ProjectApp.open("javascript", javascript, base, {});
+    const headingOf = (test: {keyword?: string}) =>
+      test.keyword?.trim().replace(/:$/, "");
+    assertEquals(app.currentTests.map((t) => headingOf(t)), [
+      "Scenario",
+      "Scenario Outline",
+      "Scenario Outline",
+    ]);
+    assertEquals(
+      app.currentTests.map((t) => t.featureKeyword?.trim().replace(/:$/, "")),
+      ["Feature", "Feature", "Feature"],
+    );
+  } finally {
+    app?.close();
+    await Deno.remove(base, {recursive: true}).catch(() => {});
+  }
+});
+
 Deno.test("openFile opens a feature outside the root in the editor", async () => {
   const base = await Deno.makeTempDir({prefix: "pepperoni-open-"});
   const root = path.join(base, "web");
