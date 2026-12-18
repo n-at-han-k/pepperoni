@@ -243,13 +243,12 @@ export class ProjectApp {
     const envelopes: Envelope[] = await this.runner.list(this.selection);
     const docs = new Map<string, GherkinDocument>();
     const keywords = new Map<string, string>();
-    const scenarioKeywords = new Map<string, string>();
     const stepLines = new Map<string, number>();
     for (const envelope of envelopes) {
       if (!envelope.gherkinDocument) continue;
       const uri = envelope.gherkinDocument.uri ?? "";
       docs.set(uri, envelope.gherkinDocument);
-      collectKeywords(envelope.gherkinDocument, keywords, scenarioKeywords);
+      collectKeywords(envelope.gherkinDocument, keywords);
       for (const [id, line] of astLines(envelope.gherkinDocument)) stepLines.set(id, line);
     }
     const tests: TestView[] = envelopes.flatMap((envelope) => {
@@ -258,11 +257,8 @@ export class ProjectApp {
       const doc = docs.get(pickle.uri);
       return [{
         feature: doc?.feature?.name ?? "",
-        featureKeyword: doc?.feature?.keyword,
         uri: pickle.uri,
         line: pickle.location?.line ?? 0,
-        // First astNodeId is the scenario (example rows add a second id).
-        keyword: scenarioKeywords.get(pickle.astNodeIds[0]),
         name: pickle.name,
         tags: pickle.tags.map((tag) => tag.name),
         steps: pickle.steps.map((step) => {
@@ -425,21 +421,14 @@ export class ProjectApp {
   }
 }
 
-function collectKeywords(
-  doc: GherkinDocument,
-  keywords: Map<string, string>,
-  scenarioKeywords: Map<string, string>,
-): void {
+function collectKeywords(doc: GherkinDocument, keywords: Map<string, string>): void {
   const addSteps = (steps: readonly Step[]) => {
     for (const step of steps) keywords.set(step.id, step.keyword);
   };
   const walk = (children: readonly (FeatureChild | RuleChild)[]) => {
     for (const child of children) {
       if (child.background) addSteps(child.background.steps);
-      if (child.scenario) {
-        scenarioKeywords.set(child.scenario.id, child.scenario.keyword);
-        addSteps(child.scenario.steps);
-      }
+      if (child.scenario) addSteps(child.scenario.steps);
       if ("rule" in child && child.rule) walk(child.rule.children);
     }
   };

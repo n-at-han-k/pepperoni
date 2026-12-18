@@ -4,7 +4,7 @@
  * and {} must be disabled when no definition resolved.
  */
 import {assert, assertEquals} from "jsr:@std/assert";
-import {OpenButton, StepLabel} from "../src/tests.tsx";
+import {OpenButton, stepKeywordClass, StepLabel} from "../src/tests.tsx";
 import type {RunControls} from "../src/run_controls.ts";
 import type {StepView} from "../src/types.ts";
 
@@ -76,6 +76,24 @@ Deno.test("{} button opens the step definition", () => {
   assertEquals(props.disabled, false);
   assertEquals(stopped, true);
   assertEquals(calls, [["../cucumber/steps/steps.ts", 3, 5]]);
+});
+
+Deno.test("step keywords get a colour class; other text stays plain", () => {
+  assertEquals(stepKeywordClass("Given "), "gh-given");
+  assertEquals(stepKeywordClass("When "), "gh-when");
+  assertEquals(stepKeywordClass("Then "), "gh-then");
+  assertEquals(stepKeywordClass("And "), "gh-and");
+  assertEquals(stepKeywordClass("But "), "");
+  assertEquals(stepKeywordClass("Scenario "), "");
+
+  const tree = StepLabel({
+    step: {keyword: "Given ", text: 'a cart with "book" priced at 12'},
+    controls: undefined,
+    featureUri: "features/a.feature",
+  });
+  const classes = collect(tree).map((el) => String(el.props.className ?? ""));
+  assert(classes.some((c) => c.includes("gh-given")), classes.join("|"));
+  assert(!classes.some((c) => c.includes("gh-string") || c.includes("gh-number")), classes.join("|"));
 });
 
 Deno.test("{} button is disabled and opens nothing without a definition", () => {
