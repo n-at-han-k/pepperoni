@@ -77,7 +77,8 @@ const STYLES = `
     }
   }
   html { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; margin: 2rem; background: var(--bg); color: var(--fg); }
+  body { font-family: system-ui, sans-serif; font-size: 14px; margin: 0.75rem; background: var(--bg); color: var(--fg); }
+  h1 { font-size: 1.4em; margin: 0 0 0.5rem; }
   h2 { margin-bottom: 0.25rem; }
   .uri { color: var(--muted); font-size: 0.8em; margin-left: 0.5rem; font-weight: normal; }
   .test { margin: 0.75rem 0 1.25rem; }
